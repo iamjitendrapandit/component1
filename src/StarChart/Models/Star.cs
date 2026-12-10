@@ -36,6 +36,12 @@ public sealed class Star
     /// <summary>Gliese catalogue designation such as "Gl 551", or <c>null</c>.</summary>
     public string? GlieseId { get; init; }
 
+    /// <summary>Henry Draper catalogue number, or <c>null</c>.</summary>
+    public string? HenryDraperId { get; init; }
+
+    /// <summary>Variable-star designation such as "RR" (combined with the constellation), or <c>null</c>.</summary>
+    public string? VariableDesignation { get; init; }
+
     /// <summary>Bayer designation such as "Alp-2", or <c>null</c>.</summary>
     public string? Bayer { get; init; }
 
@@ -100,6 +106,11 @@ public sealed class Star
             return $"{Flamsteed} {Constellation}";
         }
 
+        if (!string.IsNullOrWhiteSpace(VariableDesignation) && !string.IsNullOrWhiteSpace(Constellation))
+        {
+            return $"{VariableDesignation} {Constellation}";
+        }
+
         if (!string.IsNullOrWhiteSpace(HipparcosId))
         {
             return $"HIP {HipparcosId}";
@@ -108,6 +119,11 @@ public sealed class Star
         if (!string.IsNullOrWhiteSpace(GlieseId))
         {
             return GlieseId!;
+        }
+
+        if (!string.IsNullOrWhiteSpace(HenryDraperId))
+        {
+            return $"HD {HenryDraperId}";
         }
 
         return $"HYG {Id}";

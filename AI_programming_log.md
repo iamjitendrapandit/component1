@@ -290,3 +290,40 @@ and per-star sine twinkle.
 stars, screenshot refreshed at `docs/preview-feature2.png`.
 
 ---
+
+## Entry 010 — Real designations, constellation names and curated facts
+
+**Date:** 2026-12-10
+**Branch:** feature2-star-details
+**Goal:** Labels were mostly "HIP 1234" catalogue numbers, and hovering a star could show only raw
+numbers. Show real astronomical designations and add human facts (age, discoverer, notes).
+
+**Prompt:**
+> Rebuild data/stars.csv so it carries the Henry Draper and variable-star columns from HYG as well as
+> Bayer and Flamsteed. Add a table of the 88 IAU constellation abbreviations, a JSON file of curated
+> facts for famous local stars, and a class that turns a spectral type into a sentence such as
+> "An orange giant in Scorpius, 63.7 ly from the Sun." so every star has something to display.
+
+**Response (summary):** the catalogue was re-exported with 18 columns (`hd`, `var` added), `Star`
+gained `HenryDraperId` / `VariableDesignation` with a DisplayName priority of
+Bayer → Flamsteed → variable → HIP → Gliese → HD → HYG id, plus `Constellations`, `StarFacts` and
+`StarDescription`.
+
+**Critique of the AI output:**
+- It suggested displaying the HIP number as the "name" whenever a proper name was missing. HIP 32349
+  is not a name a person recognises; Bayer/Flamsteed designations (α CMa, 61 Cyg) are the real
+  astronomical names, so those are now preferred and the HIP/HD numbers moved into the details panel.
+- Its variable-star examples used the wrong constellation for several stars, because it treated the
+  `var` column as a complete designation. In HYG `var` is only the letter part (`RR`), so the
+  constellation must be appended; otherwise every variable star is called "RR".
+- Its first `StarDescription` produced "A white main-sequence in Lyra" — grammatical nonsense. Split
+  the noun case out so main-sequence stars read "A white main-sequence star".
+- It parsed luminosity classes with `Contains("I")`, which labels every giant as a supergiant.
+  Longest-match parsing (III → IV → VI → II → trailing I → V) fixes it.
+- Its fact-file loader threw on a malformed file; a typo in a data file should not stop the app from
+  starting, so it now degrades to an empty fact set.
+
+**Verification:** 111 tests (constellation table = 88 entries, fact loading, description grammar,
+luminosity parsing), including a test that `sdM4` is still red after ignoring the `sd` prefix.
+
+---

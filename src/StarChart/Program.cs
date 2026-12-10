@@ -87,7 +87,7 @@ while (!Raylib.WindowShouldClose())
         Raylib.EndMode3D();
     }
 
-    field.Draw(camera.Camera, showUnnamed, showLabels);
+    field.Draw(camera.Camera, showUnnamed, showLabels, (float)Raylib.GetTime());
 
     DrawHud(camera, field, showUnnamed, showLabels, showGrid, boost > 1f);
 
@@ -101,6 +101,7 @@ while (!Raylib.WindowShouldClose())
     }
 }
 
+field.Dispose();
 Raylib.CloseWindow();
 
 static void DrawHud(

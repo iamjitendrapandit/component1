@@ -138,4 +138,29 @@ public class StarFieldTests
 
         Assert.DoesNotContain(labels, l => l.Index == 2);
     }
+
+    /// <summary>Twinkle stays subtle and actually varies over time.</summary>
+    [Fact]
+    public void TwinkleFactor_StaysSubtleAndVaries()
+    {
+        var field = Field();
+        var values = Enumerable.Range(0, 60)
+            .Select(step => field.TwinkleFactor(0, step * 0.1f))
+            .ToArray();
+
+        Assert.All(values, value => Assert.InRange(value, 0.8f, 1.2f));
+        Assert.True(values.Distinct().Count() > 5);
+    }
+
+    /// <summary>Fainter stars twinkle more than bright ones, which stay steadier.</summary>
+    [Fact]
+    public void TwinkleFactor_FaintStarsVaryMoreThanBrightOnes()
+    {
+        var field = Field();
+        float Spread(int index) =>
+            Enumerable.Range(0, 120).Select(s => field.TwinkleFactor(index, s * 0.05f)).Max()
+            - Enumerable.Range(0, 120).Select(s => field.TwinkleFactor(index, s * 0.05f)).Min();
+
+        Assert.True(Spread(2) > Spread(0));
+    }
 }

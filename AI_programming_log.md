@@ -254,3 +254,39 @@ smoother, a 3D `Move(forward, right, up)` method, and `Program` mapped the new i
 **Verification:** 5 new camera tests (smoothing converges, instant mode, fly/strafe/lift), 60/60 total.
 
 ---
+
+## Entry 009 — Round glowing stars with twinkle animation
+
+**Date:** 2026-12-10
+**Branch:** feature2-star-glow
+**Goal:** Stars looked like little cubes. Make them round, give them a coloured aura, and add a subtle
+burning/twinkle animation so the chart feels alive.
+
+**Prompt:**
+> Replace the cube rendering with round glowing sprites: a shared radial-gradient texture drawn as
+> camera-facing quads with additive blending, tinted by each star's spectral colour. Add a per-star
+> twinkle whose speed and phase are derived from the star id, with fainter stars twinkling more than
+> bright ones. Keep it fast enough for 8,750 stars.
+
+**Response (summary):** a 128×128 RGBA sprite generated pixel by pixel (bright core, quadratic halo,
+outer bloom), drawn via a batched `Rlgl` quad path in chunks of 1,500 stars, with additive blending
+and per-star sine twinkle.
+
+**Critique of the AI output:**
+- The first version drew the Sun's glow *before* binding the sprite texture, so it sampled the default
+  1×1 white texture and rendered as a giant solid orange square in the middle of the screen. Visible
+  immediately in a screenshot; fixed by binding the texture first.
+- It used `DrawBillboard` per star. That is one texture bind + begin/end per star, i.e. 8,750 state
+  changes per frame. Replaced with a single batched quad path, chunked to stay under the rlgl batch
+  limit (6 draw calls instead of 8,750).
+- Its twinkle used `Random` per frame, so stars flickered randomly rather than smoothly. Replaced with
+  a deterministic phase and speed from the star id.
+- It applied the same twinkle amplitude to every star, which made Sirius flash like a faint speck.
+  Amplitude now scales inversely with brightness.
+- Its glow texture was fully opaque to the edge, producing hard-edged discs. The alpha now falls off
+  as `(1-r)^2.6` with a white core, which reads as a soft aura.
+
+**Verification:** 62/62 tests (twinkle range and faint-vs-bright spread), ~59 FPS with all 8,750
+stars, screenshot refreshed at `docs/preview-feature2.png`.
+
+---

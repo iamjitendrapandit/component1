@@ -4,7 +4,7 @@ using Raylib_cs;
 namespace StarChart.Rendering;
 
 /// <summary>
-/// A turntable camera that orbits a target point, with zoom and pan.
+/// A turntable camera that orbits a target point, with smooth zoom, pan and free movement.
 /// All state is plain maths so the controller can be unit tested without a window.
 /// </summary>
 public sealed class OrbitCamera
@@ -12,8 +12,11 @@ public sealed class OrbitCamera
     public const float MinPitch = -1.5533f; // -89°
     public const float MaxPitch = 1.5533f;  // +89°
     public const float DefaultDistance = 70f;
+
     private const float DefaultYaw = 0.785f;   // 45°
     private const float DefaultPitch = 0.35f;
+    private const float ZoomSmoothing = 16f;
+    private const float ZoomStep = 0.15f;
 
     /// <summary>Point the camera looks at, in parsecs.</summary>
     public Vector3 Target { get; private set; } = Vector3.Zero;
@@ -24,8 +27,11 @@ public sealed class OrbitCamera
     /// <summary>Elevation above the horizontal plane, in radians, clamped to ±89°.</summary>
     public float Pitch { get; private set; } = DefaultPitch;
 
-    /// <summary>Distance from <see cref="Target"/>, in parsecs.</summary>
+    /// <summary>Current distance from <see cref="Target"/>, in parsecs, smoothed towards <see cref="DesiredDistance"/>.</summary>
     public float Distance { get; private set; } = DefaultDistance;
+
+    /// <summary>Distance the camera is zooming towards.</summary>
+    public float DesiredDistance { get; private set; } = DefaultDistance;
 
     /// <summary>Closest allowed zoom distance.</summary>
     public float MinDistance { get; set; } = 0.5f;
@@ -35,6 +41,9 @@ public sealed class OrbitCamera
 
     /// <summary>Vertical field of view in degrees.</summary>
     public float FovY { get; set; } = 60f;
+
+    /// <summary>When true, zoom glides towards its target instead of snapping.</summary>
+    public bool SmoothZoom { get; set; } = true;
 
     /// <summary>Camera position derived from target, yaw, pitch and distance.</summary>
     public Vector3 Position
@@ -79,15 +88,43 @@ public sealed class OrbitCamera
         Pitch = Math.Clamp(Pitch + deltaPitch, MinPitch, MaxPitch);
     }
 
-    /// <summary>Zooms in or out. Positive <paramref name="amount"/> zooms in.</summary>
+    /// <summary>Zooms in or out. Positive <paramref name="amount"/> zooms in, negative zooms out.</summary>
     public void Zoom(float amount)
     {
-        Distance = Math.Clamp(Distance * MathF.Exp(-amount * 0.15f), MinDistance, MaxDistance);
+        DesiredDistance = Math.Clamp(
+            DesiredDistance * MathF.Exp(-amount * ZoomStep),
+            MinDistance,
+            MaxDistance);
+
+        if (!SmoothZoom)
+        {
+            Distance = DesiredDistance;
+        }
+    }
+
+    /// <summary>Advances zoom smoothing. Call once per frame with the frame time in seconds.</summary>
+    public void Update(float deltaTime)
+    {
+        if (!SmoothZoom)
+        {
+            Distance = DesiredDistance;
+            return;
+        }
+
+        var t = 1f - MathF.Exp(-ZoomSmoothing * MathF.Max(0f, deltaTime));
+        Distance += (DesiredDistance - Distance) * t;
     }
 
     /// <summary>
-    /// Moves the target within the camera's horizontal plane.
-    /// <paramref name="forward"/> moves along the view direction, <paramref name="right"/> sideways.
+    /// Moves the target along the camera's own axes. <paramref name="forward"/> follows the view
+    /// direction (including pitch, so it flies where you look), <paramref name="right"/> strafes and
+    /// <paramref name="up"/> rises vertically. Distances are in parsecs.
+    /// </summary>
+    public void Move(float forward, float right, float up) =>
+        Target += Forward * forward + Right * right + Vector3.UnitY * up;
+
+    /// <summary>
+    /// Moves the target within the camera's horizontal plane — used for dragging the sky.
     /// Distances are in parsecs.
     /// </summary>
     public void Pan(float forward, float right)
@@ -119,6 +156,7 @@ public sealed class OrbitCamera
         Yaw = DefaultYaw;
         Pitch = DefaultPitch;
         Distance = DefaultDistance;
+        DesiredDistance = DefaultDistance;
     }
 
     /// <summary>Moves the camera until the given point is centred, keeping the current orientation.</summary>

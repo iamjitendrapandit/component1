@@ -28,32 +28,54 @@ while (!Raylib.WindowShouldClose())
 {
     var dt = Raylib.GetFrameTime();
 
-    // Mouse: drag to orbit, wheel to zoom.
+    var boost = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift)
+        ? 5f
+        : 1f;
+    var moveSpeed = camera.Distance * 0.8f * dt * boost;
+
+    // Mouse: left drag orbits, right/middle drag pans the sky.
     if (Raylib.IsMouseButtonDown(MouseButton.Left))
     {
         var delta = Raylib.GetMouseDelta();
         camera.Orbit(-delta.X * 0.005f, delta.Y * 0.005f);
     }
 
+    if (Raylib.IsMouseButtonDown(MouseButton.Right) || Raylib.IsMouseButtonDown(MouseButton.Middle))
+    {
+        var delta = Raylib.GetMouseDelta();
+        var panScale = camera.Distance * 0.0015f;
+        camera.Pan(-delta.X * panScale, delta.Y * panScale);
+    }
+
+    // Zoom: wheel, or Z / X keys.
     var wheel = Raylib.GetMouseWheelMove();
     if (wheel != 0)
     {
         camera.Zoom(wheel);
     }
 
-    // Keyboard: WASD pan, Q/E lift, R reset, toggles.
-    var panSpeed = camera.Distance * 0.7f * dt;
-    if (Raylib.IsKeyDown(KeyboardKey.W)) camera.Pan(panSpeed, 0);
-    if (Raylib.IsKeyDown(KeyboardKey.S)) camera.Pan(-panSpeed, 0);
-    if (Raylib.IsKeyDown(KeyboardKey.A)) camera.Pan(0, -panSpeed);
-    if (Raylib.IsKeyDown(KeyboardKey.D)) camera.Pan(0, panSpeed);
-    if (Raylib.IsKeyDown(KeyboardKey.Q)) camera.Lift(panSpeed);
-    if (Raylib.IsKeyDown(KeyboardKey.E)) camera.Lift(-panSpeed);
+    if (Raylib.IsKeyDown(KeyboardKey.Z)) camera.Zoom(12f * dt);
+    if (Raylib.IsKeyDown(KeyboardKey.X)) camera.Zoom(-12f * dt);
+
+    // Movement: WASD flies along the view, Q/E moves vertically, arrows pan.
+    if (Raylib.IsKeyDown(KeyboardKey.W)) camera.Move(moveSpeed, 0, 0);
+    if (Raylib.IsKeyDown(KeyboardKey.S)) camera.Move(-moveSpeed, 0, 0);
+    if (Raylib.IsKeyDown(KeyboardKey.A)) camera.Move(0, -moveSpeed, 0);
+    if (Raylib.IsKeyDown(KeyboardKey.D)) camera.Move(0, moveSpeed, 0);
+    if (Raylib.IsKeyDown(KeyboardKey.Q)) camera.Lift(moveSpeed);
+    if (Raylib.IsKeyDown(KeyboardKey.E)) camera.Lift(-moveSpeed);
+
+    if (Raylib.IsKeyDown(KeyboardKey.Up)) camera.Pan(moveSpeed, 0);
+    if (Raylib.IsKeyDown(KeyboardKey.Down)) camera.Pan(-moveSpeed, 0);
+    if (Raylib.IsKeyDown(KeyboardKey.Left)) camera.Pan(0, -moveSpeed);
+    if (Raylib.IsKeyDown(KeyboardKey.Right)) camera.Pan(0, moveSpeed);
 
     if (Raylib.IsKeyPressed(KeyboardKey.R)) camera.Reset();
     if (Raylib.IsKeyPressed(KeyboardKey.U)) showUnnamed = !showUnnamed;
     if (Raylib.IsKeyPressed(KeyboardKey.N)) showLabels = !showLabels;
     if (Raylib.IsKeyPressed(KeyboardKey.G)) showGrid = !showGrid;
+
+    camera.Update(dt);
 
     Raylib.BeginDrawing();
     Raylib.ClearBackground(new Color(2, 3, 8, 255));
@@ -67,7 +89,7 @@ while (!Raylib.WindowShouldClose())
 
     field.Draw(camera.Camera, showUnnamed, showLabels);
 
-    DrawHud(camera, field, showUnnamed, showLabels, showGrid);
+    DrawHud(camera, field, showUnnamed, showLabels, showGrid, boost > 1f);
 
     Raylib.EndDrawing();
 
@@ -81,21 +103,28 @@ while (!Raylib.WindowShouldClose())
 
 Raylib.CloseWindow();
 
-static void DrawHud(OrbitCamera camera, StarField field, bool showUnnamed, bool showLabels, bool showGrid)
+static void DrawHud(
+    OrbitCamera camera,
+    StarField field,
+    bool showUnnamed,
+    bool showLabels,
+    bool showGrid,
+    bool boosting)
 {
     var visible = field.VisibleCount(showUnnamed);
     var panel = new Color(0, 0, 0, 170);
 
-    Raylib.DrawRectangle(12, 12, 360, 150, panel);
+    Raylib.DrawRectangle(12, 12, 380, 150, panel);
     Raylib.DrawText("3D Star Chart", 24, 22, 22, Color.RayWhite);
     Raylib.DrawText($"Stars: {visible} / {field.StarCount}   Named: {field.NamedCount}", 24, 52, 16, Color.LightGray);
-    Raylib.DrawText($"Camera distance: {camera.Distance:0.0} pc", 24, 74, 16, Color.LightGray);
-    Raylib.DrawText($"FPS: {Raylib.GetFPS()}", 24, 96, 16, Color.DarkGray);
+    Raylib.DrawText($"Zoom: {camera.Distance:0.0} pc   (target {camera.DesiredDistance:0.0})", 24, 74, 16, Color.LightGray);
+    Raylib.DrawText($"FPS: {Raylib.GetFPS()}{(boosting ? "   BOOST x5" : string.Empty)}", 24, 96, 16, Color.DarkGray);
 
-    var flags = $"Unnamed stars {(showUnnamed ? "ON" : "OFF")}  |  Labels {(showLabels ? "ON" : "OFF")}  |  Grid {(showGrid ? "ON" : "OFF")}";
+    var flags = $"Unnamed {(showUnnamed ? "ON" : "OFF")}  |  Labels {(showLabels ? "ON" : "OFF")}  |  Grid {(showGrid ? "ON" : "OFF")}";
     Raylib.DrawText(flags, 24, 124, 14, Color.SkyBlue);
 
-    Raylib.DrawRectangle(12, ScreenHeight - 78, 560, 66, panel);
-    Raylib.DrawText("Mouse drag: orbit   |   Wheel: zoom   |   WASD: pan   |   Q/E: up/down", 24, ScreenHeight - 68, 16, Color.LightGray);
-    Raylib.DrawText("R: reset   |   U: toggle unnamed stars   |   N: toggle labels   |   G: grid   |   ESC: quit", 24, ScreenHeight - 42, 16, Color.LightGray);
+    Raylib.DrawRectangle(12, ScreenHeight - 104, 700, 92, panel);
+    Raylib.DrawText("Wheel or Z/X: zoom   |   Left drag: orbit   |   Right drag: pan", 24, ScreenHeight - 94, 16, Color.LightGray);
+    Raylib.DrawText("W/S: fly forward/back   A/D: strafe   Q/E: up/down   Arrows: pan", 24, ScreenHeight - 70, 16, Color.LightGray);
+    Raylib.DrawText("Shift: boost x5   |   R: reset   U/N/G: toggles   ESC: quit", 24, ScreenHeight - 46, 16, Color.LightGray);
 }

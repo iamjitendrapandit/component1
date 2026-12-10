@@ -46,11 +46,11 @@ public class OrbitCameraTests
     public void Zoom_InReducesDistance()
     {
         var camera = new OrbitCamera();
-        var before = camera.Distance;
+        var before = camera.DesiredDistance;
 
         camera.Zoom(1f);
 
-        Assert.True(camera.Distance < before);
+        Assert.True(camera.DesiredDistance < before);
     }
 
     /// <summary>Zoom never goes closer than the minimum distance.</summary>
@@ -64,7 +64,7 @@ public class OrbitCameraTests
             camera.Zoom(1f);
         }
 
-        Assert.Equal(camera.MinDistance, camera.Distance, 4);
+        Assert.Equal(camera.MinDistance, camera.DesiredDistance, 4);
     }
 
     /// <summary>Zoom never goes further than the maximum distance.</summary>
@@ -78,7 +78,7 @@ public class OrbitCameraTests
             camera.Zoom(-1f);
         }
 
-        Assert.Equal(camera.MaxDistance, camera.Distance, 4);
+        Assert.Equal(camera.MaxDistance, camera.DesiredDistance, 4);
     }
 
     /// <summary>Panning shifts the target and the camera follows.</summary>
@@ -133,5 +133,77 @@ public class OrbitCameraTests
 
         Assert.Equal(new Vector3(1, 2, 3), camera.Target);
         Assert.Equal(distance, camera.Distance, 3);
+    }
+
+    /// <summary>Zoom glides towards its target instead of snapping.</summary>
+    [Fact]
+    public void Update_SmoothsDistanceTowardsTarget()
+    {
+        var camera = new OrbitCamera();
+        var start = camera.Distance;
+
+        camera.Zoom(2f);
+        Assert.True(camera.Distance > camera.DesiredDistance);
+        Assert.Equal(start, camera.Distance, 4);
+
+        for (var i = 0; i < 120; i++)
+        {
+            camera.Update(0.05f);
+        }
+
+        Assert.Equal(camera.DesiredDistance, camera.Distance, 2);
+    }
+
+    /// <summary>Disabling smooth zoom makes zoom instant, which is used in tests and demos.</summary>
+    [Fact]
+    public void Zoom_IsInstant_WhenSmoothingDisabled()
+    {
+        var camera = new OrbitCamera { SmoothZoom = false };
+
+        camera.Zoom(1f);
+
+        Assert.Equal(camera.DesiredDistance, camera.Distance, 4);
+    }
+
+    /// <summary>Moving forward flies along the view direction, including pitch.</summary>
+    [Fact]
+    public void Move_ForwardFollowsViewDirection()
+    {
+        var camera = new OrbitCamera();
+        var before = camera.Target;
+
+        camera.Move(2f, 0, 0);
+
+        var delta = camera.Target - before;
+        Assert.Equal(2f, delta.Length(), 3);
+        Assert.Equal(camera.Forward.X, delta.X / 2f, 3);
+        Assert.Equal(camera.Forward.Y, delta.Y / 2f, 3);
+        Assert.Equal(camera.Forward.Z, delta.Z / 2f, 3);
+    }
+
+    /// <summary>Strafing moves sideways without changing height.</summary>
+    [Fact]
+    public void Move_RightStrafesHorizontally()
+    {
+        var camera = new OrbitCamera();
+        var before = camera.Target;
+
+        camera.Move(0, 3f, 0);
+
+        Assert.Equal(before.Y, camera.Target.Y, 4);
+        Assert.Equal(3f, Vector3.Distance(before, camera.Target), 3);
+    }
+
+    /// <summary>Vertical movement only changes the target height.</summary>
+    [Fact]
+    public void Move_UpChangesHeightOnly()
+    {
+        var camera = new OrbitCamera();
+
+        camera.Move(0, 0, 5f);
+
+        Assert.Equal(5f, camera.Target.Y, 4);
+        Assert.Equal(0f, camera.Target.X, 4);
+        Assert.Equal(0f, camera.Target.Z, 4);
     }
 }

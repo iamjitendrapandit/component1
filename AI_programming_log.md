@@ -123,3 +123,34 @@ plus a `<Content>` item in the `.csproj` to copy the CSV next to the executable.
 `Loaded 8750 stars (222 with proper names)` and `Closest star: Proxima Centauri at 4.23 ly`.
 
 ---
+
+## Entry 005 — Spectral-class colours
+
+**Date:** 2026-12-10
+**Branch:** feature2-visualising-star-chart
+**Goal:** Colour each star by spectral class (the brief requires stars to be "rendered in spectral
+class colour").
+
+**Prompt:**
+> Write a `SpectralColours` class that maps a spectral type string (e.g. "G2V", "M5Ve", "sdM4",
+> "DA2") to an RGB colour, following the O B A F G K M sequence. If the spectral type is missing,
+> interpolate from the B−V colour index instead. Handle white dwarfs, carbon stars and brown dwarfs.
+
+**Response (summary):** a static class with one colour per class, a `FromSpectralType` entry point
+and a `FromColourIndex` linear interpolation over a table of anchors.
+
+**Critique of the AI output:**
+- The first version took `spectralType[0]`. That breaks on real HYG data: `"sdM4"` becomes `s`, and the
+  star is drawn grey instead of red. Replaced with "first uppercase letter", which also handles
+  luminosity prefixes like `d`, `g` and `c`.
+- Its colour-index interpolation used only two anchors (blue and red), so every mid-range star came
+  out muddy purple. Replaced with seven anchors matching the real B−V sequence.
+- It did not handle missing B−V values (`ci` is empty for several hundred stars), which produced
+  NaN-driven colours. Added an explicit unknown colour fallback.
+- `new Color(byte, byte, byte, 255)` did not compile — raylib-cs has both `(byte,…)` and `(int,…)`
+  overloads, so the literal `255` made the call ambiguous. Fixed with an explicit `(byte)255` cast.
+
+**Verification:** 10 unit tests including "the sequence gets monotonically redder" and the `sdM4`
+prefix case.
+
+---

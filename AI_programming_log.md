@@ -60,3 +60,37 @@ on `HasProperName`, a hard-coded Greek-letter dictionary, and `DistanceLightYear
 light-year conversion.
 
 ---
+
+## Entry 003 — `StarCollection`: CSV loading, lookup and filtering
+
+**Date:** 2026-12-10
+**Branch:** feature1-create-star-chart
+**Goal:** Read the star data file into a collection and expose lookup/filter helpers.
+
+**Prompt:**
+> Write a `StarCollection` class in C# that loads the star CSV, maps columns by header name rather
+> than position, exposes the stars, a count, lookup by name, the nearest star to a 3D point, filters
+> for stars with/without proper names, and a distance filter in light years. Fail with a clear message
+> when the file is missing or a row is malformed.
+
+**Response (summary):** a class with a private `List<Star>` and a name dictionary, a static `Load`
+that opens a file and a static `FromCsv` that reads the header into a column map, then builds each
+star; filters implemented with LINQ.
+
+**Critique of the AI output:**
+- The first version used `line.Split(',')`. That breaks as soon as a name contains a comma. I replaced
+  it with a quote-aware splitter that handles `"..."` fields and doubled `""` escapes.
+- It used `double.Parse(text)` with no culture. That silently depends on the machine locale and fails
+  on machines where the decimal separator is a comma. Changed to `InvariantCulture`.
+- Its error messages had no line numbers, which makes a bad row in a 8,750-row file impossible to find.
+  Added the line number and column name to every parse error.
+- It built the name lookup with a case-sensitive dictionary, so `"sirius"` would miss. Switched to
+  `StringComparer.OrdinalIgnoreCase`.
+- `Count` re-read the file every time it was called. Replaced with a simple field, since the data is
+  loaded once.
+
+**Verification:** 12 unit tests cover parsing, quoted fields, escaped quotes, filtering, lookup,
+nearest-neighbour, distance filtering and both error cases; `StarDataFileTests` loads the real
+8,750-star file and asserts the brief's "at least 2,000 stars" requirement.
+
+---

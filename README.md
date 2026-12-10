@@ -33,10 +33,31 @@ I used **[AI tool + version]** because ...
 
 *(Required by the brief — exact steps someone else would follow to reproduce your environment.)*
 
-1. Install the .NET SDK (version X).
+Built and tested on **macOS (Apple Silicon)**.
+
+1. Install the **.NET 11 SDK**:
+   ```bash
+   brew install dotnet
+   export DOTNET_ROOT="/opt/homebrew/opt/dotnet/libexec"
+   export PATH="/opt/homebrew/opt/dotnet/bin:$PATH"
+   ```
 2. Clone this repository.
-3. `dotnet restore`
-4. `dotnet run --project src/StarChart`
+3. Restore and build:
+   ```bash
+   dotnet restore
+   dotnet build
+   ```
+4. Run the app:
+   ```bash
+   dotnet run --project src/StarChart
+   ```
+5. Run the tests:
+   ```bash
+   dotnet test
+   ```
+
+Rendering uses **Raylib-cs 8.1.0** (NuGet), which ships its own native `libraylib`
+for macOS ARM64 — no separate native install is required.
 
 ---
 

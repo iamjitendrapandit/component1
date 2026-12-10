@@ -365,3 +365,39 @@ space), 111/111 total, screenshots `docs/preview-feature2.png` and `docs/preview
 captured from the running app.
 
 ---
+
+## Entry 012 — Hover/click details panel
+
+**Date:** 2026-12-10
+**Branch:** feature2-star-details
+**Goal:** Hovering or clicking a star should show its name, constellation, distance, brightness,
+coordinates, real catalogue designations, and curated facts such as age and discoverer.
+
+**Prompt:**
+> Add a details panel that follows the mouse when hovering a star and pins when it is clicked. Keep
+> the panel inside the window, wrap long text, show the full constellation name and catalogue ids,
+> and include the curated facts when the star has any. Distinguish a click from a camera drag.
+
+**Response (summary):** `StarInfoPanel` draws a bordered panel with a wrapped line list;
+`Program` tracks press position to tell a click from a 5-pixel drag, keeps a `selected` index, and
+draws highlight rings for hovered/pinned stars.
+
+**Critique of the AI output:**
+- Its first version treated any left-button release as a click, so every orbit ended by pinning or
+  unpinning a random star. A click now requires the cursor to have moved less than 5 px between
+  press and release.
+- It sized the panel from a hard-coded line count, so long "Discovered" text overflowed the border.
+  Height is now derived from the wrapped lines, and the panel is clamped inside the window and
+  flipped to the other side of the cursor near the right edge.
+- It printed all catalogue ids on one line ("HIP 32349 · Gl 244A · HD 48915 · Bayer Alp ·
+  Flamsteed 9"), which overflowed. Split into an id line and a designation line.
+- It drew the panel before the star field, so the stars covered the text. Panel drawing now happens
+  last, after labels.
+- It anchored the pinned panel to the mouse, which meant the panel slid away as soon as you moved the
+  cursor. A pinned panel is anchored to the star's projected position instead.
+
+**Verification:** 111/111 tests, `STAR_CHART_PIN=Vega` screenshot at `docs/preview-details.png`
+shows description, distance, catalogue ids and curated facts. README updated with controls, data
+columns and new previews.
+
+---

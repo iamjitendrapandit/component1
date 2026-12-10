@@ -149,6 +149,10 @@ public sealed class OrbitCamera
     /// <summary>Raises or lowers the target, for vertical navigation.</summary>
     public void Lift(float amount) => Target += Vector3.UnitY * amount;
 
+    /// <summary>Jumps straight to a zoom distance, clamped, cancelling any smoothed zoom.</summary>
+    public void SetDistance(float distance) =>
+        Distance = DesiredDistance = Math.Clamp(distance, MinDistance, MaxDistance);
+
     /// <summary>Restores the default view.</summary>
     public void Reset()
     {

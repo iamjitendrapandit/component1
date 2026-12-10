@@ -16,8 +16,12 @@ Advanced Software Engineering (ASE) — Leeds Beckett University
 
 *(Fill in once the software is built — a complete description of what it does.)*
 
-A 3D star chart and space simulation that loads real local star data, renders the stars in 3D
-(coloured by spectral class), lets you zoom/pan/orbit, and animates movement between star systems.
+A 3D star chart and space simulation that loads 8,750 real stars within 163 light years from the
+HYG catalogue, renders each one as a glowing sprite in its spectral-class colour, and lets you
+fly through the sky with the mouse and keyboard. Hovering or clicking a star opens a details
+panel with its real astronomical designations (proper name, Bayer, Flamsteed, HIP, HD, Gliese),
+position, brightness, distance, constellation, and — for well-known stars — curated facts such as
+age and who discovered it.
 
 ---
 
@@ -67,11 +71,11 @@ for macOS ARM64 — no separate native install is required.
 
 ```
 StarChart.Models.Star
-    One star from the HYG catalogue: id, proper name, HIP / Gliese / Bayer / Flamsteed
-    designations, constellation, spectral type, distance (parsecs + light years),
-    magnitude, colour index, RA/Dec, and Cartesian x/y/z in parsecs.
+    One star from the HYG catalogue: id, proper name, HIP / Gliese / Henry Draper / Bayer /
+    Flamsteed / variable-star designations, constellation, spectral type, distance (parsecs +
+    light years), magnitude, colour index, RA/Dec, and Cartesian x/y/z in parsecs.
     DisplayName returns the proper name, or a generated catalogue designation
-    (Bayer → Flamsteed → HIP → Gliese → HYG id).
+    (Bayer → Flamsteed → variable → HIP → Gliese → HD → HYG id).
 
 StarChart.Models.StarCollection
     Owns the loaded stars. Load(path) / FromCsv(reader) parse the catalogue using a
@@ -86,10 +90,37 @@ StarChart.Rendering.OrbitCamera
     Turntable camera: orbit with the mouse, zoom with the wheel, pan with WASD,
     lift with Q/E. Pure maths, so it is unit tested without a window.
 
+StarChart.Models.StarDescription
+    Builds a plain-English sentence for any star from its spectral and luminosity class,
+    e.g. "An orange giant in Scorpius, 63.7 ly from the Sun."
+
+StarChart.Data.Constellations
+    Maps the 88 three-letter IAU constellation abbreviations (CMa, Boo, UMa…) to full names.
+
+StarChart.Data.StarFacts
+    Loads curated age / discoverer / notes for well-known stars from data/star-facts.json.
+    A missing or malformed file degrades to an empty set instead of crashing.
+
 StarChart.Rendering.StarField
-    Precomputes each star's 3D position, colour and draw size, draws the point cloud
-    (optionally filtering unnamed stars) and projects non-overlapping labels.
+    Precomputes each star's 3D position, colour, draw size, brightness, twinkle phase/speed and
+    proper-name flag. Draws glowing round sprites (one batched quad pass) with additive blending,
+    caps each glow's on-screen size, projects non-overlapping labels, and supports picking the
+    star under the cursor for hover/click details.
+
+StarChart.Rendering.StarInfoPanel
+    Draws the details panel: name, constellation, spectral type, generated description,
+    distance, magnitude, B−V, RA/Dec, catalogue designations and curated facts.
 ```
+
+### Data
+
+`data/stars.csv` holds 8,750 stars within 50 pc of the Sun, filtered from the
+[HYG database v4.1](https://github.com/astronexus/HYG-Database) (CC BY-SA 4.0). Columns:
+`id, proper, hip, gl, hd, spect, dist_pc, mag, ci, ra_deg, dec_deg, x_pc, y_pc, z_pc,
+constellation, bayer, flamsteed, var`. Distances are parsecs (1 pc = 3.26156 ly) and positions
+are equatorial Cartesian parsecs with the Sun at the origin.
+
+`data/star-facts.json` holds curated facts for 47 well-known local stars.
 
 ## 5. Controls
 
@@ -103,6 +134,9 @@ StarChart.Rendering.StarField
 | Q / E | Move up / down |
 | Arrow keys | Pan |
 | Shift (hold) | Boost speed ×5 |
+| Hover a star | Show its details panel |
+| Click a star | Pin the details panel |
+| Click again, or ESC | Unpin |
 | R | Reset view |
 | U | Show / hide stars without a proper name |
 | N | Show / hide labels |
@@ -111,10 +145,11 @@ StarChart.Rendering.StarField
 
 ---
 
-## 5. Features
+## 6. Features
 
 - [x] Feature 1 — Star chart data model (`Star`, `StarCollection`, catalogue names)
-- [x] Feature 2 — 3D visualisation (points, names, spectral colours, filter, zoom/pan)
+- [x] Feature 2 — 3D visualisation (glowing stars, spectral colours, labels, filter, zoom/pan)
+- [x] Star details — hover/click panel with real designations, generated description, curated facts
 - [ ] Feature 3 — 3D movement (fly-in animation, dust, star list, distance/bearing/path)
 - [ ] Feature 4 — Additional facilities
 
@@ -122,7 +157,11 @@ StarChart.Rendering.StarField
 
 ![Feature 2 preview](docs/preview-feature2.png)
 
-## 6. AI usage declaration
+![Star details panel](docs/preview-details.png)
+
+![Close zoom](docs/preview-closezoom.png)
+
+## 7. AI usage declaration
 
 This project was developed with AI assistance as a junior developer. Every prompt and response is
 recorded in:

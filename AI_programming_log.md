@@ -154,3 +154,34 @@ and a `FromColourIndex` linear interpolation over a table of anchors.
 prefix case.
 
 ---
+
+## Entry 006 — Orbit / zoom / pan camera
+
+**Date:** 2026-12-10
+**Branch:** feature2-visualising-star-chart
+**Goal:** Mouse and keyboard navigation: orbit, zoom in/out, pan and scan (required by Feature 2).
+
+**Prompt:**
+> Write an `OrbitCamera` class for raylib-cs that orbits a target with mouse drag, zooms with the
+> wheel, pans with WASD, moves vertically with Q/E, and can reset. Keep the maths pure so it can be
+> unit tested without opening a window. Provide a `Camera3D` for drawing.
+
+**Response (summary):** a class storing target, yaw, pitch and distance, with `Position` derived
+from spherical coordinates and a `Camera` property returning a raylib `Camera3D`.
+
+**Critique of the AI output:**
+- The first version stored the camera position directly and rotated it with Euler angles. At pitch
+  ±90° the up vector became parallel to the view direction and the view flipped. Replaced with
+  spherical coordinates and a hard pitch clamp at ±89°.
+- Its `Zoom` added a fixed float to the distance. That feels paralysed when zoomed out and explosive
+  when zoomed in. Replaced with multiplicative zoom (`distance *= exp(-amount * 0.15)`), which feels
+  identical at every scale.
+- Its `Pan` moved along world X/Z. When the camera is rotated, "W" then slides sideways instead of
+  forwards. Replaced with the camera's own flattened forward/right vectors.
+- It did not clamp the distance, so scrolling could push the camera inside a star or to infinity.
+  Added `MinDistance`/`MaxDistance` clamps.
+
+**Verification:** 11 unit tests covering radius preservation, pitch clamping, both zoom limits, pan,
+reset and the forward vector.
+
+---

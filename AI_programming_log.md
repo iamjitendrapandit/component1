@@ -185,3 +185,41 @@ from spherical coordinates and a `Camera` property returning a raylib `Camera3D`
 reset and the forward vector.
 
 ---
+
+## Entry 007 — 3D rendering, labels, filters and HUD
+
+**Date:** 2026-12-10
+**Branch:** feature2-visualising-star-chart
+**Goal:** Draw the star field in 3D, label it, filter unnamed stars, and wire the controls together.
+
+**Prompt:**
+> Write a `StarField` renderer for raylib-cs that precomputes positions, colours and sizes, draws
+> every star as a small cube scaled by apparent magnitude, draws the Sun at the origin, projects
+> labels for named stars without overlapping, and supports hiding stars that have no proper name.
+> Then update `Program` so mouse drag orbits, the wheel zooms, WASD pans, U toggles unnamed stars,
+> N toggles labels, G toggles the grid and R resets.
+
+**Response (summary):** precomputed arrays, `Draw` using `BeginMode3D` + `DrawCube`, a
+`SelectLabels` method that projects with a view-projection matrix and skips overlapping boxes, and a
+HUD panel with counts and controls.
+
+**Critique of the AI output:**
+- Its first version used `DrawPoint3D`, which renders a single pixel per star. On a 1440×900 window
+  the result was almost invisible. Replaced with magnitude-scaled cubes (0.12–0.67 pc), which stay
+  visible from 70 pc away and grow naturally as you zoom in.
+- It labelled every named star by calling `GetWorldToScreen` and drawing immediately. Points behind
+  the camera produced labels mirrored across the screen, and the dense core became an unreadable
+  wall of text. Replaced with an explicit view-projection matrix (skip when W ≤ 0) plus a rectangle
+  collision check before drawing each label.
+- It labelled only proper names, so the 8,528 generated catalogue names were invisible. Added the
+  distance in light years to generated labels so they carry information when they do appear.
+- Its size formula was linear in magnitude. Real magnitudes span −1.5 to +11, so the linear version
+  drew everything as the same dot. Squaring the normalised brightness gives the familiar
+  "few bright, many faint" look.
+- It read `field.StarCount` inside the draw loop; moved all counts to the HUD so they update once per
+  frame.
+
+**Verification:** screenshot `docs/preview-feature2.png` (taken from the running app), 55/55 tests
+passing, ~60 FPS with all 8,750 stars drawn.
+
+---

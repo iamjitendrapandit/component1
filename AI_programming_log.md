@@ -327,3 +327,41 @@ Bayer → Flamsteed → variable → HIP → Gliese → HD → HYG id, plus `Con
 luminosity parsing), including a test that `sdM4` is still red after ignoring the `sd` prefix.
 
 ---
+
+## Entry 011 — Fix black boxes, giant close-up blobs and catalogue-number labels
+
+**Date:** 2026-12-10
+**Branch:** feature2-star-details
+**Goal:** Three visual bugs: dark square edges around stars when zoomed in, a screen-filling white
+blob when flying close to the Sun, and labels showing only the 222 proper-named stars.
+
+**Prompt:**
+> The glow sprites leave black squares when I zoom in. Fix that. Also stop the view turning into a
+> white wash at close range, and label stars that only have Bayer/Flamsteed designations so the chart
+> uses real names instead of catalogue numbers. Add a `Project` and `Pick` method so the UI can find
+> the star under the mouse.
+
+**Response (summary):** the additive glow pass now disables depth writes, each quad's half-size is
+capped at `0.03 × distance`, the Sun's glow scales with camera distance, label candidates include
+Bayer/Flamsteed stars, and `Project`/`Pick` expose screen-space positions and cursor hit-testing.
+
+**Critique of the AI output:**
+- The black squares were not a texture bug. Transparent pixels still wrote depth, so every quad
+  punched an invisible rectangular hole in everything behind it. `Rlgl.DisableDepthMask()` around the
+  additive pass (and re-enabling it afterwards) is the actual fix. The AI initially suggested
+  "make the texture smaller", which would have hidden the symptom at wide zoom only.
+- Its close-up fix clamped the Sun's *world* size to a maximum. That is backwards: the Sun looked
+  right at 70 pc and still exploded at 3 pc. Scaling with `distance` keeps a constant apparent size.
+- It capped star sprites per-star by magnitude, but the blob was caused by dozens of *different*
+  nearby stars whose halos each filled the screen. The cap has to depend on each star's distance from
+  the camera, not on its brightness.
+- Its first pick implementation projected every star and returned the nearest in 3D, which selected
+  stars hidden behind the camera. The `W <= 0` clip-space test must run first.
+- It ordered labels purely by magnitude, so a bright HIP-only star pushed a slightly fainter named
+  star off the 45-label budget. Proper names now sort first, then brightness.
+
+**Verification:** 7 new renderer tests (Bayer labels, filter interaction, picking a star and empty
+space), 111/111 total, screenshots `docs/preview-feature2.png` and `docs/preview-closezoom.png`
+captured from the running app.
+
+---

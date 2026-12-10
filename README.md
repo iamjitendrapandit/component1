@@ -1,0 +1,71 @@
+# Component 1 — AI Programming: 3D Star Chart & Space Simulation
+
+Advanced Software Engineering (ASE) — Leeds Beckett University
+
+| | |
+|---|---|
+| **Author** | Jitendra Pandit |
+| **Group** | *(fill in)* |
+| **Tutor** | Dr Duncan Mullier |
+| **Module / CRN** | Advanced Software Engineering — *(fill in CRN)* |
+| **YouTube demo** | *(add link here before hand-in)* |
+
+---
+
+## 1. What this project is
+
+*(Fill in once the software is built — a complete description of what it does.)*
+
+A 3D star chart and space simulation that loads real local star data, renders the stars in 3D
+(coloured by spectral class), lets you zoom/pan/orbit, and animates movement between star systems.
+
+---
+
+## 2. Choice of AI system and why
+
+*(Required by the brief — replace this paragraph with your own reasoning.)*
+
+I used **[AI tool + version]** because ...
+
+---
+
+## 3. Environment setup instructions
+
+*(Required by the brief — exact steps someone else would follow to reproduce your environment.)*
+
+1. Install the .NET SDK (version X).
+2. Clone this repository.
+3. `dotnet restore`
+4. `dotnet run --project src/StarChart`
+
+---
+
+## 4. Class structure
+
+*(Fill in once the classes exist. Keep it up to date — it is marked.)*
+
+```
+Star            – one star: name, catalogue id, RA/Dec, distance, magnitude, spectral class
+StarCollection  – loads and holds the star catalogue, lookup/filter helpers
+```
+
+---
+
+## 5. Features
+
+- [ ] Feature 1 — Star chart data model (`Star`, `StarCollection`, catalogue names)
+- [ ] Feature 2 — 3D visualisation (points, names, spectral colours, filter, zoom/pan)
+- [ ] Feature 3 — 3D movement (fly-in animation, dust, star list, distance/bearing/path)
+- [ ] Feature 4 — Additional facilities
+
+---
+
+## 6. AI usage declaration
+
+This project was developed with AI assistance as a junior developer. Every prompt and response is
+recorded in:
+
+- [`AI_programming_log.md`](AI_programming_log.md) — all programming prompts and generated code
+- [`AI_domainExpert_log.md`](AI_domainExpert_log.md) — all astronomy/domain prompts
+
+Each feature's commits are timestamped against the corresponding log entries.

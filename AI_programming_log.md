@@ -94,3 +94,32 @@ nearest-neighbour, distance filtering and both error cases; `StarDataFileTests` 
 8,750-star file and asserts the brief's "at least 2,000 stars" requirement.
 
 ---
+
+## Entry 004 — Wiring the catalogue into the application
+
+**Date:** 2026-12-10
+**Branch:** feature1-create-star-chart
+**Goal:** Prove Feature 1 at runtime: load the real file when the app starts and show the loaded
+counts in the window.
+
+**Prompt:**
+> Update the Program entry point to load `data/stars.csv`, print how many stars and how many named
+> stars were loaded and the closest star to Sol, and display the same summary in the Raylib window.
+> Make sure the data file is found no matter which directory the app is launched from.
+
+**Response (summary):** top-level statements that call `StarCollection.Load`,
+`Path.Combine(AppContext.BaseDirectory, "data", "stars.csv")`, Raylib draw calls for the summary,
+plus a `<Content>` item in the `.csproj` to copy the CSV next to the executable.
+
+**Critique of the AI output:**
+- It hard-coded the relative path `"data/stars.csv"`, which only works when the app is launched from
+  the repository root. Running from `bin/Debug/net11.0` threw `FileNotFoundException`. Fixed by
+  copying the CSV to the output directory and resolving it from `AppContext.BaseDirectory`.
+- It read `data/stars.csv` three times (once per summary line). Changed to load once into a variable.
+- Its "nearest star" line returned Sol itself, because Sol sits at the origin. Excluded zero-distance
+  stars so the line shows the nearest real neighbour, Proxima Centauri.
+
+**Verification:** `dotnet build` clean, `dotnet test` 26/26 passing, app run shows
+`Loaded 8750 stars (222 with proper names)` and `Closest star: Proxima Centauri at 4.23 ly`.
+
+---

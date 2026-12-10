@@ -66,8 +66,17 @@ for macOS ARM64 — no separate native install is required.
 *(Fill in once the classes exist. Keep it up to date — it is marked.)*
 
 ```
-Star            – one star: name, catalogue id, RA/Dec, distance, magnitude, spectral class
-StarCollection  – loads and holds the star catalogue, lookup/filter helpers
+StarChart.Models.Star
+    One star from the HYG catalogue: id, proper name, HIP / Gliese / Bayer / Flamsteed
+    designations, constellation, spectral type, distance (parsecs + light years),
+    magnitude, colour index, RA/Dec, and Cartesian x/y/z in parsecs.
+    DisplayName returns the proper name, or a generated catalogue designation
+    (Bayer → Flamsteed → HIP → Gliese → HYG id).
+
+StarChart.Models.StarCollection
+    Owns the loaded stars. Load(path) / FromCsv(reader) parse the catalogue using a
+    header-driven, quote-aware CSV parser. Provides Count, FindByName, NearestTo,
+    WithProperName / WithoutProperName and WithinLightYears.
 ```
 
 ---

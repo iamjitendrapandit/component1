@@ -5,9 +5,9 @@ Advanced Software Engineering (ASE) — Leeds Beckett University
 | | |
 |---|---|
 | **Author** | Jitendra Pandit |
-| **Group** | *(fill in)* |
+| **Group** | Group B |
 | **Tutor** | Dr Duncan Mullier |
-| **Module / CRN** | Advanced Software Engineering — *(fill in CRN)* |
+| **Module / CRN** | Advanced Software Engineering — 15783 |
 | **YouTube demo** | *(add link here before hand-in)* |
 
 ---

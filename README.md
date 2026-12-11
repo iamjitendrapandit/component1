@@ -8,14 +8,15 @@ Advanced Software Engineering (ASE) — Leeds Beckett University
 | **Group** | Group B |
 | **Tutor** | Dr Duncan Mullier |
 | **Module / CRN** | Advanced Software Engineering — 15783 |
+| **Repository** | [github.com/iamjitendrapandit/component1](https://github.com/iamjitendrapandit/component1) |
 | **YouTube demo** | *(add link here before hand-in)* |
 
 ---
 
 ## 1. What this project is
 
-A 3D star chart and space simulation that loads 8,750 real stars within 163 light years (50 pc) of
-the Sun from the HYG catalogue, renders each one as a glowing sprite in its spectral-class colour,
+A 3D star chart and space simulation built directly on **C# and Raylib-cs** — no game engine — that
+loads 8,750 real stars within 163 light years (50 pc) of the Sun from the HYG catalogue, renders each one as a glowing sprite in its spectral-class colour,
 and lets you fly through the sky with the mouse and keyboard. The app opens with an animated
 fly-in from deep space, streams dust past the camera while you move, and keeps a clickable list of
 the seven nearest stars with distance, bearing and path readouts. Clicking a star (or a list row)
@@ -305,10 +306,29 @@ These environment variables are used for reproducible screenshots and demos:
 
 ## 8. AI usage declaration
 
-This project was developed with AI assistance as a junior developer. Every prompt and response is
-recorded in:
+This project was developed with AI assistance as a junior developer. The tool was **OpenCode**
+running **DeepSeek V4.1 Flash Free**. AI was used to draft code, propose designs and answer
+astronomy questions; every response was reviewed, tested and, where necessary, corrected. The
+critique of the AI's mistakes is part of the work and is recorded entry by entry.
 
-- [`AI_programming_log.md`](AI_programming_log.md) — all programming prompts and generated code
-- [`AI_domainExpert_log.md`](AI_domainExpert_log.md) — all astronomy/domain prompts
+Every prompt and response is recorded in:
 
-Each feature's commits are timestamped against the corresponding log entries.
+- [`AI_programming_log.md`](AI_programming_log.md) — all programming prompts, responses and the
+  full final source in Appendix A
+- [`AI_domainExpert_log.md`](AI_domainExpert_log.md) — all astronomy/domain prompts and checked answers
+
+Each feature's commits are timestamped against the corresponding log entries. The use of AI, and
+the specific bugs found in its output, are declared and explained in the YouTube demo.
+
+## 9. Submission checklist
+
+- [x] Source code committed to GitHub: <https://github.com/iamjitendrapandit/component1>
+- [x] `README.md`, `AI_programming_log.md` and `AI_domainExpert_log.md` complete
+- [x] All tests passing (`dotnet test`: 234/234)
+- [ ] YouTube demo recorded and linked in the table at the top
+- [ ] Google Demo Form shown **and submitted** in the demo, with the email receipt visible
+- [ ] Repository and YouTube links handed in on MyBeckett with the source-code directory
+- [ ] Final commit made before the deadline; no commits afterwards
+
+> The brief requires the demo to **show the Google Demo Form and the submission receipt**. The
+> recording script in [`docs/demo-script.md`](docs/demo-script.md) includes both.

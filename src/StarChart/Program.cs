@@ -43,6 +43,11 @@ var filter = new StarFilter();
 var distancePresets = new[] { 10.0, 25.0, 50.0, 100.0, 163.0, double.PositiveInfinity };
 var magnitudePresets = new[] { 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 20.0 };
 
+// Guided tour. The tour object tracks the stop; the timer auto-advances after a comfortable read.
+StarTour? tour = null;
+var tourElapsed = 0f;
+const float TourStopSeconds = 9f;
+
 // Navigation state: which star the local list is centred on, where we are flying to, and how far
 // the camera has travelled since the last reset.
 var focusIndex = SolIndex(stars);
@@ -121,6 +126,28 @@ if (Environment.GetEnvironmentVariable("STAR_CHART_FLY") is { Length: > 0 } flyN
     }
 }
 
+// Development aid: STAR_CHART_TOUR=1 starts the guided tour; STAR_CHART_TOUR_STOP jumps ahead.
+if (Environment.GetEnvironmentVariable("STAR_CHART_TOUR") == "1")
+{
+    tour = new StarTour(stars.Stars);
+    if (!tour.IsEmpty)
+    {
+        tour.Reset();
+        var stopAid = int.TryParse(Environment.GetEnvironmentVariable("STAR_CHART_TOUR_STOP"), out var requestedStop)
+            ? Math.Clamp(requestedStop, 0, tour.Count - 1)
+            : 0;
+        for (var i = 0; i < stopAid && tour.Next(); i++)
+        {
+        }
+
+        StartTourStop();
+    }
+    else
+    {
+        tour = null;
+    }
+}
+
 while (running && !Raylib.WindowShouldClose())
 {
     var dt = Raylib.GetFrameTime();
@@ -191,10 +218,11 @@ while (running && !Raylib.WindowShouldClose())
     if (Raylib.IsKeyDown(KeyboardKey.Left)) { camera.Pan(0, -moveSpeed); manualInput = true; }
     if (Raylib.IsKeyDown(KeyboardKey.Right)) { camera.Pan(0, moveSpeed); manualInput = true; }
 
-    // Taking manual control interrupts an animated flight.
+    // Taking manual control interrupts an animated flight and ends the tour.
     if (manualInput)
     {
         camera.CancelFlight();
+        tour = null;
     }
 
     if (Raylib.IsKeyPressed(KeyboardKey.R))
@@ -219,6 +247,7 @@ while (running && !Raylib.WindowShouldClose())
         searchQuery = string.Empty;
         searchResults.Clear();
         searchHighlight = 0;
+        tour = null;
     }
     else if (Raylib.IsKeyPressed(KeyboardKey.F))
     {
@@ -232,6 +261,24 @@ while (running && !Raylib.WindowShouldClose())
         if (Raylib.IsKeyPressed(KeyboardKey.Comma)) StepMagnitude(-1);
         if (Raylib.IsKeyPressed(KeyboardKey.Period)) StepMagnitude(1);
     }
+
+    if (Raylib.IsKeyPressed(KeyboardKey.T))
+    {
+        if (tour is null)
+        {
+            StartTour();
+        }
+        else
+        {
+            tour = null;
+        }
+    }
+
+    if (tour is not null)
+    {
+        if (Raylib.IsKeyPressed(KeyboardKey.Space)) AdvanceTour(1);
+        if (Raylib.IsKeyPressed(KeyboardKey.Backspace)) AdvanceTour(-1);
+    }
     }
 
     var wasFlying = camera.IsFlying;
@@ -244,7 +291,7 @@ while (running && !Raylib.WindowShouldClose())
         if (targetIndex is int landedIndex)
         {
             focusIndex = landedIndex;
-            selected = landedIndex;
+            selected = tour is null ? landedIndex : null;
             travelledLightYears = 0;
             neighbours = StarNeighbourhood.Nearest(stars, PositionOf(stars, focusIndex), 7).ToList();
             targetIndex = null;
@@ -252,6 +299,22 @@ while (running && !Raylib.WindowShouldClose())
         else
         {
             travelledLightYears = 0;
+        }
+    }
+
+    if (tour is not null)
+    {
+        tourElapsed += dt;
+        if (tourElapsed >= TourStopSeconds)
+        {
+            if (!tour.Next())
+            {
+                tour = null;
+            }
+            else
+            {
+                StartTourStop();
+            }
         }
     }
 
@@ -280,7 +343,7 @@ while (running && !Raylib.WindowShouldClose())
     var overFilters = showFilters && Raylib.CheckCollisionPointRec(mouse, FilterPanel.Bounds(filterX, filterY));
     listHover = LocalStarPanel.HitTest(mouse, listX, listY, neighbours.Count);
 
-    hovered = overList || overFilters
+    hovered = overList || overFilters || tour is not null
         ? null
         : field.Pick(camera.Camera, mouse, ScreenWidth, ScreenHeight, showUnnamed, filter: filter);
 
@@ -315,7 +378,11 @@ while (running && !Raylib.WindowShouldClose())
 
     if (Raylib.IsKeyPressed(KeyboardKey.Escape))
     {
-        if (selected is not null)
+        if (tour is not null)
+        {
+            tour = null;
+        }
+        else if (selected is not null)
         {
             selected = null;
         }
@@ -342,6 +409,8 @@ while (running && !Raylib.WindowShouldClose())
 
     field.Draw(camera.Camera, showUnnamed, showLabels, (float)Raylib.GetTime(), filter);
 
+    if (tour is null)
+    {
     // Highlight the star under the cursor, and any pinned star.
     if (hovered is int hoverIndex)
     {
@@ -405,6 +474,11 @@ while (running && !Raylib.WindowShouldClose())
             : field.Project(camera.Camera, index, ScreenWidth, ScreenHeight) ?? mouse;
 
         StarInfoPanel.Draw(star, hasFacts ? fact : null, anchor, ScreenWidth, ScreenHeight);
+    }
+    }
+    else
+    {
+        TourOverlay.Draw(tour, camera.IsFlying, tourElapsed);
     }
 
     if (searchOpen)
@@ -470,7 +544,7 @@ static void DrawHud(
     Raylib.DrawRectangle(12, ScreenHeight - 104, 940, 92, panel);
     Raylib.DrawText("Click a star or list row to fly there   |   1-7: fly to a local star   |   R: reset", 24, ScreenHeight - 94, 16, Color.SkyBlue);
     Raylib.DrawText("Wheel or Z/X zoom   |   Left drag orbit   |   Right drag pan   |   Shift boost x5   |   Hover = details", 24, ScreenHeight - 70, 16, Color.LightGray);
-    Raylib.DrawText("W/S fly   A/D strafe   Q/E up-down   Arrows pan   U/N/G toggles   ESC unpin/quit", 24, ScreenHeight - 46, 16, Color.LightGray);
+    Raylib.DrawText("W/S fly   A/D strafe   Q/E up-down   Arrows pan   T tour   U/N/G toggles   ESC quit", 24, ScreenHeight - 46, 16, Color.LightGray);
 }
 
 static Vector3 PositionOf(StarCollection stars, int index)
@@ -481,6 +555,56 @@ static Vector3 PositionOf(StarCollection stars, int index)
 
 static int SolIndex(StarCollection stars) =>
     Enumerable.Range(0, stars.Count).First(index => stars.Stars[index].DisplayName == "Sol");
+
+void StartTour()
+{
+    tour = new StarTour(stars.Stars);
+    if (tour.IsEmpty)
+    {
+        tour = null;
+        return;
+    }
+
+    tour.Reset();
+    StartTourStop();
+}
+
+void StartTourStop()
+{
+    if (tour is null || tour.IsEmpty)
+    {
+        tour = null;
+        return;
+    }
+
+    var stop = tour.Current;
+    camera.FlyTo(PositionOf(stars, stop.StarIndex), stop.ViewDistance, 2.4f);
+    targetIndex = stop.StarIndex;
+    tourElapsed = 0f;
+}
+
+void AdvanceTour(int direction)
+{
+    if (tour is null)
+    {
+        return;
+    }
+
+    if (direction > 0)
+    {
+        if (!tour.Next())
+        {
+            tour = null;
+            return;
+        }
+    }
+    else if (!tour.Previous())
+    {
+        return;
+    }
+
+    StartTourStop();
+}
 
 void StepDistance(int direction)
 {

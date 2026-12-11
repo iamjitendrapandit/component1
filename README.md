@@ -127,6 +127,14 @@ StarChart.Rendering.FilterPanel
     Right-hand filter panel with spectral chips, distance / brightness steppers, a named-only
     toggle and a live visible count. Click hit-testing returns a typed action.
 
+StarChart.Navigation.StarTour
+    A curated thirteen-stop tour of local stars. Resolves proper names to catalogue indexes,
+    skips stars missing from a smaller catalogue, and tracks the current stop with clamped
+    Next / Previous / Reset navigation.
+
+StarChart.Rendering.TourOverlay
+    Cinematic letterbox, stop number, star name, caption, progress bar and keyboard hints.
+
 StarChart.Models.StarDescription
     Builds a plain-English sentence for any star from its spectral and luminosity class,
     e.g. "An orange giant in Scorpius, 63.7 ly from the Sun."
@@ -179,12 +187,14 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 | F | Show / hide the filter panel |
 | [ / ] | Filter distance down / up (10, 25, 50, 100, 163 ly, all) |
 | , / . | Filter brightness down / up (mag 2, 4, 6, 8, 10, 12, all) |
+| T | Start / end the guided tour |
+| Space / Backspace | Next / previous tour stop |
 | Launch | Opening fly-in from 340 pc to the Sun |
 | R | Reset view |
 | U | Show / hide stars without a proper name |
 | N | Show / hide labels |
 | G | Show / hide grid |
-| ESC | Quit |
+| ESC | Close search, end tour, unpin, then quit |
 
 ---
 
@@ -197,6 +207,7 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 - [ ] Feature 4 — Additional facilities
   - [x] Live catalogue search and go-to (`StarSearch`, `SearchPanel`)
   - [x] Spectral / distance / brightness / named-only filters (`StarFilter`, `FilterPanel`)
+  - [x] Cinematic guided tour with thirteen local stars (`StarTour`, `TourOverlay`)
 
 ---
 

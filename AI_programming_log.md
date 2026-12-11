@@ -609,3 +609,47 @@ counting) plus three star-field integration tests (visible count, picking, label
 Screenshot `docs/preview-filters.png` shows the G-class filter with 1,935 of 8,750 stars visible.
 
 ---
+
+## Entry 018 — Feature 4: cinematic guided tour
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** Turn the chart into a guided experience: a curated sequence of local stars, each with a
+caption, flown to automatically with cinematic letterboxing and manual next/previous control.
+
+**Prompt:**
+> Add a `StarTour` with around a dozen curated local stars and captions. Resolve stops by proper
+> name, skip any missing stars, and provide Next / Previous / Reset with clamped navigation. In the
+> app, start it with T, fly to each stop at a close viewing distance, auto-advance after a few
+> seconds, and draw letterbox bars, the stop number, star name, caption and progress. Space and
+> Backspace move between stops; Esc or T ends the tour. Keep tour state testable without a window.
+
+**Response (summary):** `StarTour` resolves a static definition list against proper names,
+`TourOverlay` draws the cinematic chrome, and Program adds tour state, auto-advance timing,
+start/stop/advance helpers and a `STAR_CHART_TOUR` dev aid for screenshots.
+
+**Critique of the AI output:**
+- Its first tour stored catalogue positions directly, so a smaller test catalogue produced stops
+  with an index of -1 and `Current` threw. Stops are now resolved by name at construction and any
+  missing star is skipped.
+- Its `Next`/`Previous` wrapped around with modulo, so pressing Space at the last stop jumped back to
+  Sol and the tour never ended. Navigation now clamps and returns a bool; Space at the last stop
+  closes the tour.
+- It auto-advanced on a frame counter (540 frames), which made the pacing depend on frame rate.
+  The timer now accumulates `GetFrameTime()` and advances after nine seconds.
+- It left the full HUD, star list, filter panel and hover tooltip visible underneath the letterbox,
+  which looked like a cockpit dashboard with bars bolted on. All normal UI is hidden while a tour
+  is active; only the chart and the tour overlay draw.
+- It set `selected` when starting each stop, so the details panel popped open on every arrival and
+  covered the caption. The landing code now pins the destination only when no tour is running.
+- It let manual camera input fight the tour's auto-flight, with the auto-advance then dragging the
+  camera away mid-drag. Any manual input now cancels the flight and ends the tour.
+- It opened the search overlay on top of an active tour. Opening search now ends the tour, and the
+  Escape chain is ordered search → tour → unpin → quit.
+
+**Verification:** 10 tour tests (full resolution, curated order with reversed input, missing stars,
+empty tour, Next/Previous clamping, Reset, indexes/distances, uniqueness, caption length).
+209/209 total. Screenshot `docs/preview-tour.png` shows stop 4 of 13 at Sirius with the letterbox,
+caption and progress bar.
+
+---

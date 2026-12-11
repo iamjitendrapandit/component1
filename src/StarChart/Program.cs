@@ -39,6 +39,7 @@ var searchHighlight = 0;
 
 // Display filters. The presets give the +/- buttons and [ ] , . keys sensible steps.
 var showFilters = false;
+var showMinimap = true;
 var filter = new StarFilter();
 var distancePresets = new[] { 10.0, 25.0, 50.0, 100.0, 163.0, double.PositiveInfinity };
 var magnitudePresets = new[] { 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 20.0 };
@@ -97,6 +98,8 @@ const int searchPanelX = (ScreenWidth - SearchPanel.Width) / 2;
 const int searchPanelY = 118;
 var filterX = ScreenWidth - FilterPanel.Width - 12;
 const int filterY = 220;
+const int mapX = ScreenWidth - Minimap.Size - 12;
+const int mapY = ScreenHeight - Minimap.Size - 116;
 
 // Development aid: STAR_CHART_FILTER=G opens the filter panel with that spectral class selected.
 if (Environment.GetEnvironmentVariable("STAR_CHART_FILTER") is { Length: > 0 } filterAid)
@@ -238,6 +241,7 @@ while (running && !Raylib.WindowShouldClose())
     if (Raylib.IsKeyPressed(KeyboardKey.U)) showUnnamed = !showUnnamed;
     if (Raylib.IsKeyPressed(KeyboardKey.N)) showLabels = !showLabels;
     if (Raylib.IsKeyPressed(KeyboardKey.G)) showGrid = !showGrid;
+    if (Raylib.IsKeyPressed(KeyboardKey.M)) showMinimap = !showMinimap;
 
     // Open the search palette. "/" is the quick key; Ctrl+F also works. Plain F toggles filters.
     var control = Raylib.IsKeyDown(KeyboardKey.LeftControl) || Raylib.IsKeyDown(KeyboardKey.RightControl);
@@ -341,9 +345,10 @@ while (running && !Raylib.WindowShouldClose())
     var listBounds = LocalStarPanel.Bounds(listX, listY, neighbours.Count);
     var overList = Raylib.CheckCollisionPointRec(mouse, listBounds);
     var overFilters = showFilters && Raylib.CheckCollisionPointRec(mouse, FilterPanel.Bounds(filterX, filterY));
+    var overMap = showMinimap && Raylib.CheckCollisionPointRec(mouse, Minimap.Bounds(mapX, mapY));
     listHover = LocalStarPanel.HitTest(mouse, listX, listY, neighbours.Count);
 
-    hovered = overList || overFilters || tour is not null
+    hovered = overList || overFilters || overMap || tour is not null
         ? null
         : field.Pick(camera.Camera, mouse, ScreenWidth, ScreenHeight, showUnnamed, filter: filter);
 
@@ -439,7 +444,7 @@ while (running && !Raylib.WindowShouldClose())
             $"bearing {FlightMath.BearingDegrees(delta):0}°   path {FlightMath.PathDegrees(delta):+0;-0;0}°";
     }
 
-    DrawHud(camera, field, showUnnamed, showLabels, showGrid, showFilters, boost > 1f, selected is not null, filter, focusLine, navLine, targetLine);
+    DrawHud(camera, field, showUnnamed, showLabels, showGrid, showFilters, showMinimap, boost > 1f, selected is not null, filter, focusLine, navLine, targetLine);
 
     int? activeRow = null;
     if (targetIndex is int activeTarget)
@@ -462,6 +467,21 @@ while (running && !Raylib.WindowShouldClose())
             filterX,
             filterY,
             mouse);
+    }
+
+    if (showMinimap)
+    {
+        Minimap.Draw(
+            stars,
+            field,
+            camera.Camera,
+            focusPosition,
+            focusStar.DisplayName,
+            mapX,
+            mapY,
+            showUnnamed,
+            filter,
+            targetIndex);
     }
 
     var infoIndex = selected ?? hovered;
@@ -517,6 +537,7 @@ static void DrawHud(
     bool showLabels,
     bool showGrid,
     bool showFilters,
+    bool showMinimap,
     bool boosting,
     bool hasSelection,
     StarFilter filter,
@@ -537,14 +558,14 @@ static void DrawHud(
     Raylib.DrawText($"FPS: {Raylib.GetFPS()}{(boosting ? "   BOOST x5" : string.Empty)}", 24, 160, 14, Color.DarkGray);
 
     var flags = $"Unnamed {(showUnnamed ? "ON" : "OFF")}  |  Labels {(showLabels ? "ON" : "OFF")}  |  Grid {(showGrid ? "ON" : "OFF")}" +
-                $"  |  Filters {(showFilters ? "ON" : "OFF")}" +
+                $"  |  Filters {(showFilters ? "ON" : "OFF")}  |  Map {(showMinimap ? "ON" : "OFF")}" +
                 (hasSelection ? "  |  PINNED" : string.Empty);
     Raylib.DrawText(flags, 24, 181, 14, Color.SkyBlue);
 
     Raylib.DrawRectangle(12, ScreenHeight - 104, 940, 92, panel);
     Raylib.DrawText("Click a star or list row to fly there   |   1-7: fly to a local star   |   R: reset", 24, ScreenHeight - 94, 16, Color.SkyBlue);
     Raylib.DrawText("Wheel or Z/X zoom   |   Left drag orbit   |   Right drag pan   |   Shift boost x5   |   Hover = details", 24, ScreenHeight - 70, 16, Color.LightGray);
-    Raylib.DrawText("W/S fly   A/D strafe   Q/E up-down   Arrows pan   T tour   U/N/G toggles   ESC quit", 24, ScreenHeight - 46, 16, Color.LightGray);
+    Raylib.DrawText("W/S fly   A/D strafe   Q/E up-down   Arrows pan   T tour   U/N/G/M toggles   ESC quit", 24, ScreenHeight - 46, 16, Color.LightGray);
 }
 
 static Vector3 PositionOf(StarCollection stars, int index)

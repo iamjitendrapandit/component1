@@ -135,6 +135,14 @@ StarChart.Navigation.StarTour
 StarChart.Rendering.TourOverlay
     Cinematic letterbox, stop number, star name, caption, progress bar and keyboard hints.
 
+StarChart.Navigation.StarMap
+    Pure top-down projection helpers: light-year conversion, map scale, horizontal distance,
+    camera heading and circular clamping, all unit tested.
+
+StarChart.Rendering.Minimap
+    Top-down local map within 25 ly of the focus: spectral-coloured star dots, focus ring, camera
+    position and viewing wedge, target ring and live star count.
+
 StarChart.Models.StarDescription
     Builds a plain-English sentence for any star from its spectral and luminosity class,
     e.g. "An orange giant in Scorpius, 63.7 ly from the Sun."
@@ -189,6 +197,7 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 | , / . | Filter brightness down / up (mag 2, 4, 6, 8, 10, 12, all) |
 | T | Start / end the guided tour |
 | Space / Backspace | Next / previous tour stop |
+| M | Show / hide the local minimap |
 | Launch | Opening fly-in from 340 pc to the Sun |
 | R | Reset view |
 | U | Show / hide stars without a proper name |
@@ -208,6 +217,7 @@ are equatorial Cartesian parsecs with the Sun at the origin.
   - [x] Live catalogue search and go-to (`StarSearch`, `SearchPanel`)
   - [x] Spectral / distance / brightness / named-only filters (`StarFilter`, `FilterPanel`)
   - [x] Cinematic guided tour with thirteen local stars (`StarTour`, `TourOverlay`)
+  - [x] Top-down local minimap with camera heading (`StarMap`, `Minimap`)
 
 ---
 

@@ -653,3 +653,44 @@ empty tour, Next/Previous clamping, Reset, indexes/distances, uniqueness, captio
 caption and progress bar.
 
 ---
+
+## Entry 019 — Feature 4: top-down local minimap
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** Give the user spatial awareness while flying: a top-down map of the local neighbourhood
+showing nearby stars, the focus, the camera's position and where the camera is pointing.
+
+**Prompt:**
+> Add a circular minimap in the bottom-right corner. Show stars within 25 light years of the current
+> focus as spectral-coloured dots, a focus ring at the centre, a marker for the camera (clamped to
+> the rim when it flies outside), and a wedge showing the camera heading. Respect the current
+> filter and unnamed toggle, show the star count, and keep the projection maths in a pure tested
+> class.
+
+**Response (summary):** `StarMap` holds the light-year projection, scale, heading and clamping
+helpers; `Minimap` draws the circle, grid rings, stars, focus, camera wedge and target ring; Program
+adds a toggle and suppresses star picking through the map.
+
+**Critique of the AI output:**
+- Its first map projected all 8,750 stars and drew every one, turning the centre into a white blob.
+  Stars outside the 25 ly radius are now culled before drawing, and dot size/alpha follow brightness.
+- It mixed parsecs and light years: positions were multiplied by a raw scale but the label promised
+  light years, so everything was 3.26 times too close to the centre. Projection now converts with
+  `Star.LightYearsPerParsec`, and the unit test checks the exact factor.
+- Its camera marker used the unclamped relative position, so panning away left the camera triangle
+  floating outside the circle. `ClampToCircle` now keeps it on the rim while preserving direction.
+- Its heading wedge used an unnormalised `(forward.X, forward.Z)`, so the triangle grew and shrank
+  with camera pitch. Heading is normalised, with an explicit fallback for a zero vector.
+- It ignored the display filter and the unnamed toggle, so the map disagreed with the chart. Both
+  are now respected.
+- It let clicks pass through the minimap and pick stars behind it. The map is now part of the panel
+  hit-test guard.
+- It drew the map before the details panel, so a tooltip could cover it. The map draws with the
+  other panels after the star field.
+
+**Verification:** 10 projection tests (focus origin, axes, light-year factor, scale, horizontal
+distance, heading normalisation and fallback, circle clamping). 219/219 total. Screenshot
+`docs/preview-minimap.png` shows the map with the Sun at the centre and the camera wedge at the rim.
+
+---

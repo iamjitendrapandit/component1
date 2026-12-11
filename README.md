@@ -143,6 +143,10 @@ StarChart.Rendering.Minimap
     Top-down local map within 25 ly of the focus: spectral-coloured star dots, focus ring, camera
     position and viewing wedge, target ring and live star count.
 
+StarChart.Rendering.PhotoMode
+    Creates filesystem-safe timestamped screenshot names and the save confirmation, unit tested
+    without opening a window.
+
 StarChart.Models.StarDescription
     Builds a plain-English sentence for any star from its spectral and luminosity class,
     e.g. "An orange giant in Scorpius, 63.7 ly from the Sun."
@@ -198,6 +202,8 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 | T | Start / end the guided tour |
 | Space / Backspace | Next / previous tour stop |
 | M | Show / hide the local minimap |
+| P | Photo mode (hide every panel) |
+| F12 | In photo mode, save `photo-YYYYMMDD-HHMMSS.png` |
 | Launch | Opening fly-in from 340 pc to the Sun |
 | R | Reset view |
 | U | Show / hide stars without a proper name |
@@ -218,6 +224,7 @@ are equatorial Cartesian parsecs with the Sun at the origin.
   - [x] Spectral / distance / brightness / named-only filters (`StarFilter`, `FilterPanel`)
   - [x] Cinematic guided tour with thirteen local stars (`StarTour`, `TourOverlay`)
   - [x] Top-down local minimap with camera heading (`StarMap`, `Minimap`)
+  - [x] Clean photo mode with timestamped F12 captures (`PhotoMode`)
 
 ---
 
@@ -244,6 +251,9 @@ These environment variables are used for reproducible screenshots and demos:
 | `STAR_CHART_PIN=<star>` | Pin a star's details at launch |
 | `STAR_CHART_ZOOM=<pc>` | Start at a given zoom distance |
 | `STAR_CHART_NO_INTRO` | Skip the opening fly-in |
+| `STAR_CHART_TOUR=1` | Start the guided tour |
+| `STAR_CHART_TOUR_STOP=n` | Jump to tour stop n (0-based) |
+| `STAR_CHART_PHOTO=1` | Launch in photo mode |
 
 ## 8. AI usage declaration
 

@@ -49,6 +49,12 @@ StarTour? tour = null;
 var tourElapsed = 0f;
 const float TourStopSeconds = 9f;
 
+// Photo mode hides every panel for clean captures; F12 saves a timestamped PNG.
+var photoMode = false;
+var photoRequested = false;
+var photoMessage = string.Empty;
+var photoMessageTimer = 0f;
+
 // Navigation state: which star the local list is centred on, where we are flying to, and how far
 // the camera has travelled since the last reset.
 var focusIndex = SolIndex(stars);
@@ -151,10 +157,17 @@ if (Environment.GetEnvironmentVariable("STAR_CHART_TOUR") == "1")
     }
 }
 
+// Development aid: STAR_CHART_PHOTO=1 launches in photo mode for screenshots.
+if (Environment.GetEnvironmentVariable("STAR_CHART_PHOTO") == "1")
+{
+    photoMode = true;
+}
+
 while (running && !Raylib.WindowShouldClose())
 {
     var dt = Raylib.GetFrameTime();
     var mouse = Raylib.GetMousePosition();
+    photoMessageTimer = Math.Max(0f, photoMessageTimer - dt);
 
     if (Raylib.IsMouseButtonPressed(MouseButton.Left))
     {
@@ -243,6 +256,20 @@ while (running && !Raylib.WindowShouldClose())
     if (Raylib.IsKeyPressed(KeyboardKey.G)) showGrid = !showGrid;
     if (Raylib.IsKeyPressed(KeyboardKey.M)) showMinimap = !showMinimap;
 
+    if (Raylib.IsKeyPressed(KeyboardKey.P))
+    {
+        photoMode = !photoMode;
+        if (photoMode)
+        {
+            tour = null;
+        }
+    }
+
+    if (photoMode && Raylib.IsKeyPressed(KeyboardKey.F12))
+    {
+        photoRequested = true;
+    }
+
     // Open the search palette. "/" is the quick key; Ctrl+F also works. Plain F toggles filters.
     var control = Raylib.IsKeyDown(KeyboardKey.LeftControl) || Raylib.IsKeyDown(KeyboardKey.RightControl);
     if (Raylib.IsKeyPressed(KeyboardKey.Slash) || (control && Raylib.IsKeyPressed(KeyboardKey.F)))
@@ -252,6 +279,7 @@ while (running && !Raylib.WindowShouldClose())
         searchResults.Clear();
         searchHighlight = 0;
         tour = null;
+        photoMode = false;
     }
     else if (Raylib.IsKeyPressed(KeyboardKey.F))
     {
@@ -414,6 +442,8 @@ while (running && !Raylib.WindowShouldClose())
 
     field.Draw(camera.Camera, showUnnamed, showLabels, (float)Raylib.GetTime(), filter);
 
+    if (!photoMode)
+    {
     if (tour is null)
     {
     // Highlight the star under the cursor, and any pinned star.
@@ -500,6 +530,12 @@ while (running && !Raylib.WindowShouldClose())
     {
         TourOverlay.Draw(tour, camera.IsFlying, tourElapsed);
     }
+    }
+
+    if (photoMode)
+    {
+        DrawPhotoOverlay(photoMessageTimer > 0f ? photoMessage : string.Empty);
+    }
 
     if (searchOpen)
     {
@@ -507,6 +543,15 @@ while (running && !Raylib.WindowShouldClose())
     }
 
     Raylib.EndDrawing();
+
+    if (photoRequested)
+    {
+        var fileName = PhotoMode.FileName(DateTime.Now);
+        Raylib.TakeScreenshot(fileName);
+        photoMessage = PhotoMode.SavedMessage(fileName);
+        photoMessageTimer = 3f;
+        photoRequested = false;
+    }
 
     frame++;
     if (!string.IsNullOrEmpty(screenshotPath) && frame == screenshotFrame)
@@ -565,7 +610,7 @@ static void DrawHud(
     Raylib.DrawRectangle(12, ScreenHeight - 104, 940, 92, panel);
     Raylib.DrawText("Click a star or list row to fly there   |   1-7: fly to a local star   |   R: reset", 24, ScreenHeight - 94, 16, Color.SkyBlue);
     Raylib.DrawText("Wheel or Z/X zoom   |   Left drag orbit   |   Right drag pan   |   Shift boost x5   |   Hover = details", 24, ScreenHeight - 70, 16, Color.LightGray);
-    Raylib.DrawText("W/S fly   A/D strafe   Q/E up-down   Arrows pan   T tour   U/N/G/M toggles   ESC quit", 24, ScreenHeight - 46, 16, Color.LightGray);
+    Raylib.DrawText("W/S fly   A/D strafe   Q/E up-down   Arrows pan   T tour   P photo   U/N/G/M toggles   ESC quit", 24, ScreenHeight - 46, 16, Color.LightGray);
 }
 
 static Vector3 PositionOf(StarCollection stars, int index)
@@ -576,6 +621,34 @@ static Vector3 PositionOf(StarCollection stars, int index)
 
 static int SolIndex(StarCollection stars) =>
     Enumerable.Range(0, stars.Count).First(index => stars.Stars[index].DisplayName == "Sol");
+
+void DrawPhotoOverlay(string message)
+{
+    const string hint = "PHOTO MODE   P exit   F12 save";
+    var hintWidth = Raylib.MeasureText(hint, 13);
+    Raylib.DrawRectangle(ScreenWidth - hintWidth - 36, ScreenHeight - 40, hintWidth + 24, 28, new Color(0, 0, 0, 150));
+    Raylib.DrawText(hint, ScreenWidth - hintWidth - 24, ScreenHeight - 33, 13, new Color(175, 195, 218, 255));
+
+    if (string.IsNullOrEmpty(message))
+    {
+        return;
+    }
+
+    var width = Raylib.MeasureText(message, 15);
+    Raylib.DrawRectangle(
+        (ScreenWidth - width) / 2 - 16,
+        ScreenHeight - 86,
+        width + 32,
+        34,
+        new Color(6, 10, 18, 225));
+    Raylib.DrawRectangleLines(
+        (ScreenWidth - width) / 2 - 16,
+        ScreenHeight - 86,
+        width + 32,
+        34,
+        new Color(70, 110, 160, 255));
+    Raylib.DrawText(message, (ScreenWidth - width) / 2, ScreenHeight - 76, 15, new Color(200, 225, 255, 255));
+}
 
 void StartTour()
 {

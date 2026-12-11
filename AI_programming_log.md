@@ -694,3 +694,41 @@ distance, heading normalisation and fallback, circle clamping). 219/219 total. S
 `docs/preview-minimap.png` shows the map with the Sun at the centre and the camera wedge at the rim.
 
 ---
+
+## Entry 020 — Feature 4: photo mode and timestamped captures
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** A one-key clean view for screenshots and the demo, plus F12 capture with a confirmation.
+
+**Prompt:**
+> Add a photo mode toggled with P that hides the HUD, star list, filter panel, minimap, details and
+> tour overlay. F12 in photo mode saves a timestamped PNG and shows a short "Saved ..." message.
+> Keep the filename formatting in a small pure class with tests, and add a dev-aid environment
+> variable to start in photo mode for reproducible screenshots.
+
+**Response (summary):** `PhotoMode` formats `photo-YYYYMMDD-HHMMSS.png`; Program wraps all normal
+UI in a photo-mode guard, adds P/F12 handling, saves after `EndDrawing`, and shows a timed toast.
+
+**Critique of the AI output:**
+- Its first filename used `HH:mm:ss`, which is illegal on Windows and awkward to pass through a
+  shell. The name now uses a compact `yyyyMMdd-HHmmss` form with no colons, with a unit test.
+- It called `TakeScreenshot` while still inside the drawing block, which captured a partially drawn
+  frame. Saving now happens after `EndDrawing`, matching the existing screenshot path.
+- It hid only the main HUD, leaving the star list, filters, minimap and any details panel visible.
+  The whole UI block is now guarded, so photo mode shows only the chart and a small key hint.
+- It captured F12 globally, so accidental presses with panels open produced cluttered screenshots.
+  F12 is now active only in photo mode.
+- It left a tour running invisibly under photo mode, with the camera flying to the next stop every
+  nine seconds. Entering photo mode now ends the tour.
+- Opening search while in photo mode left the overlay drawn over a "clean" view. Opening search now
+  leaves photo mode first.
+- Its message timer decremented after drawing, so the first frame after expiry still showed the
+  toast. The timer now decrements at the top of the loop.
+- It passed an absolute screenshot path; raylib prepends the working directory and the save failed.
+  F12 uses a relative filename, as the existing screenshot aid already had to.
+
+**Verification:** 3 photo-mode tests (name format, uniqueness, message) and the full 222/222 suite.
+Screenshot `docs/preview-photo.png` shows the clean chart with only the photo-mode hint.
+
+---

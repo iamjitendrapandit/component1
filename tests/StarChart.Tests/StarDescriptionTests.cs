@@ -48,6 +48,10 @@ public class StarDescriptionTests
     [InlineData("K2III", "orange giant")]
     [InlineData("A1V", "white main-sequence star")]
     [InlineData("O5V", "blue main-sequence star")]
+    [InlineData("A1m", "white star")]
+    [InlineData("DA2", "white dwarf")]
+    [InlineData("C5", "carbon star")]
+    [InlineData("T3", "brown dwarf")]
     public void Kind_CombinesColourAndClass(string spectralType, string expected)
     {
         Assert.Equal(expected, StarDescription.Kind(spectralType));

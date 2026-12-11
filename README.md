@@ -18,10 +18,13 @@ Advanced Software Engineering (ASE) — Leeds Beckett University
 
 A 3D star chart and space simulation that loads 8,750 real stars within 163 light years from the
 HYG catalogue, renders each one as a glowing sprite in its spectral-class colour, and lets you
-fly through the sky with the mouse and keyboard. Hovering or clicking a star opens a details
-panel with its real astronomical designations (proper name, Bayer, Flamsteed, HIP, HD, Gliese),
-position, brightness, distance, constellation, and — for well-known stars — curated facts such as
-age and who discovered it.
+fly through the sky with the mouse and keyboard. The app opens with an animated fly-in from deep
+space, streams dust past the camera while you move, and keeps a clickable list of the seven
+nearest stars with distance, bearing and path readouts. Clicking a star (or a list row) flies the
+camera to it and re-centres the list on its neighbourhood. Hovering or clicking a star also opens
+a details panel with its real astronomical designations (proper name, Bayer, Flamsteed, HIP, HD,
+Gliese), position, brightness, distance, constellation, and — for well-known stars — curated facts
+such as age and who discovered it.
 
 ---
 
@@ -88,7 +91,23 @@ StarChart.Rendering.SpectralColours
 
 StarChart.Rendering.OrbitCamera
     Turntable camera: orbit with the mouse, zoom with the wheel, pan with WASD,
-    lift with Q/E. Pure maths, so it is unit tested without a window.
+    lift with Q/E, and animated `FlyTo` flights with smoothstep easing. Pure maths,
+    so it is unit tested without a window.
+
+StarChart.Rendering.DustField
+    700 dust motes kept in a camera-centred cube that wraps as you fly. Drawn as additive
+    motion streaks opposite the direction of travel; invisible when the camera is still.
+
+StarChart.Navigation.StarNeighbourhood
+    Finds the seven stars nearest to a focus point, excluding duplicate catalogue entries for
+    the same system, with distance, bearing and path for each.
+
+StarChart.Navigation.FlightMath
+    Pure bearing (horizontal angle from +X towards +Z) and path (elevation above the X–Z plane)
+    helpers, plus parsec-to-light-year distance conversion.
+
+StarChart.Rendering.LocalStarPanel
+    Clickable local-star list with row hit-testing, hover and active highlights.
 
 StarChart.Models.StarDescription
     Builds a plain-English sentence for any star from its spectral and luminosity class,
@@ -135,8 +154,10 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 | Arrow keys | Pan |
 | Shift (hold) | Boost speed ×5 |
 | Hover a star | Show its details panel |
-| Click a star | Pin the details panel |
+| Click a star | Fly to it and pin its details |
+| Click a list row, or keys 1–7 | Fly to that local star |
 | Click again, or ESC | Unpin |
+| Launch | Opening fly-in from 340 pc to the Sun |
 | R | Reset view |
 | U | Show / hide stars without a proper name |
 | N | Show / hide labels |
@@ -150,7 +171,7 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 - [x] Feature 1 — Star chart data model (`Star`, `StarCollection`, catalogue names)
 - [x] Feature 2 — 3D visualisation (glowing stars, spectral colours, labels, filter, zoom/pan)
 - [x] Star details — hover/click panel with real designations, generated description, curated facts
-- [ ] Feature 3 — 3D movement (fly-in animation, dust, star list, distance/bearing/path)
+- [x] Feature 3 — 3D movement (fly-in animation, dust, clickable star list, distance/bearing/path)
 - [ ] Feature 4 — Additional facilities
 
 ---
@@ -161,7 +182,25 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 
 ![Close zoom](docs/preview-closezoom.png)
 
-## 7. AI usage declaration
+![Flying to Sirius](docs/preview-flyto.png)
+
+![Arrived at Sirius](docs/preview-arrived.png)
+
+## 7. Development aids
+
+These environment variables are used for reproducible screenshots and demos:
+
+| Variable | Effect |
+|---|---|
+| `STAR_CHART_SCREENSHOT=path.png` | Render a frame, save it, exit |
+| `STAR_CHART_SCREENSHOT_FRAME=n` | Frame to capture (default 45) |
+| `STAR_CHART_INTRO=1` | Force the opening fly-in even for screenshots |
+| `STAR_CHART_FLY=<star>` | Start flying to a named star immediately |
+| `STAR_CHART_PIN=<star>` | Pin a star's details at launch |
+| `STAR_CHART_ZOOM=<pc>` | Start at a given zoom distance |
+| `STAR_CHART_NO_INTRO` | Skip the opening fly-in |
+
+## 8. AI usage declaration
 
 This project was developed with AI assistance as a junior developer. Every prompt and response is
 recorded in:

@@ -49,7 +49,10 @@ public static class StarDescription
         var luminosity = LuminosityClass(spectralType);
         if (luminosity is null)
         {
-            return colour;
+            // Some colour words are already nouns ("carbon star", "white dwarf").
+            return colour.EndsWith("star", StringComparison.Ordinal) || colour.EndsWith("dwarf", StringComparison.Ordinal)
+                ? colour
+                : $"{colour} star";
         }
 
         // "main-sequence" is an adjective, so it needs the noun to read naturally.

@@ -474,3 +474,47 @@ Screenshot `docs/preview-dust.png` shows the opening fly-in with streaks; intro 
 normal screenshots so captures show a settled view.
 
 ---
+
+## Entry 015 — Local star list, click-to-fly and navigation readouts
+
+**Date:** 2026-12-11
+**Branch:** feature3-3d-movement
+**Goal:** Feature 3 asks for a list of nearby stars, flying to a selected target, and distance /
+bearing / path readouts.
+
+**Prompt:**
+> Find the seven stars nearest the current focus and draw them as a clickable list with distance in
+> light years, bearing and path. Clicking a row (or pressing 1-7) should fly the camera there, and
+> the list should re-centre on the destination once the flight lands. Add distance, bearing, path
+> and travelled-distance readouts to the HUD.
+
+**Response (summary):** `StarNeighbourhood.Nearest` (sorted by distance, duplicate systems
+excluded), `FlightMath` for bearing/path/light-year maths, `LocalStarPanel` for drawing and row
+hit-testing, and Program wiring for clicks, number keys, landing and readouts.
+
+**Critique of the AI output:**
+- Its first click handler flew to a list row *and* also selected the star behind the panel, because
+  both hit-tests ran unconditionally. The list is now tested first and star picking is skipped while
+  the cursor is over the panel.
+- It updated the focus the moment you clicked, so the "target distance" readout instantly became
+  0.0 ly. Focus and the neighbour list now update when the flight actually lands.
+- Its `Nearest` kept catalogue duplicates sitting on the focus (Sirius A and B), so the top rows
+  read "0.0 ly". A 0.05 pc exclusion removes duplicate records for the same system.
+- It accumulated the opening fly-in (340 pc = 1,109 ly) into "travelled", so the app started showing
+  a four-digit distance. The counter now resets when the intro lands and when a flight arrives, so
+  it measures the user's own flying.
+- It printed "1–7" with an en dash; raylib's default font has no en-dash glyph and drew "1?7".
+  Replaced with a plain hyphen.
+- It described an A-type star as "A white in Canis Major" — inherited from Entry 010's noun handling.
+  Colour-only kinds now read "A white star in ...", while "carbon star" and "white dwarf" are left
+  alone.
+- Its flight duration was a fixed 1.2 s regardless of distance, so crossing 100 ly felt instantaneous.
+  Duration now scales with `log10(1 + distance)` and is clamped to 0.8–3 s.
+- Clicking a star in the 3D view only pinned its details; the flight was wired to the list only. A
+  star click now flies there too, and clicking empty space unpins.
+
+**Verification:** 12 navigation tests (ordering, focus exclusion, count, bearings, path, conversion),
+153/153 total. Screenshots `docs/preview-feature3.png`, `docs/preview-flyto.png` (mid-flight with
+dust) and `docs/preview-arrived.png` (list re-centred on Sirius) all captured from the running app.
+
+---

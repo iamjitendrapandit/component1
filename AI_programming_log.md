@@ -401,3 +401,37 @@ shows description, distance, catalogue ids and curated facts. README updated wit
 columns and new previews.
 
 ---
+
+## Entry 013 — Animated fly-to flights
+
+**Date:** 2026-12-11
+**Branch:** feature3-3d-movement
+**Goal:** Feature 3 needs the camera to fly smoothly to a star instead of teleporting, and an opening
+fly-in from deep space to the Sun.
+
+**Prompt:**
+> Add a `FlyTo(point, distance, duration)` animation to `OrbitCamera` that interpolates the target and
+> zoom with smoothstep easing, reports `IsFlying`, can be cancelled by manual input, and never
+> rewinds if a frame arrives with a negative delta time. Keep the maths pure so it can be tested
+> without a window.
+
+**Response (summary):** a small flight state (from/to target, from/to distance, elapsed, duration)
+advanced by `Update`, with a public static `SmoothStep` easing function and `CancelFlight`.
+
+**Critique of the AI output:**
+- Its first version used `Vector3.Lerp` with a *linear* `t`. That starts and stops abruptly, which
+  reads as a camera teleport with a hitch. Replaced with smoothstep (`t²(3−2t)`), which is slow at
+  both ends and fastest in the middle.
+- It interpolated `Distance` but left `DesiredDistance` unset, so the zoom smoother immediately
+  dragged the camera back towards the old distance. Both are now driven during the flight.
+- It kept the flight running if the user grabbed the mouse, fighting their input. Manual orbit,
+  pan or zoom now cancels the animation.
+- It used `MathF.Lerp`, which does not exist in .NET. Replaced with an explicit
+  `from + (to − from) · t`.
+- It did not clamp negative frame times, which can happen when a window is dragged or the app
+  resumes from sleep; a negative delta rewound the flight. Delta time is clamped to zero.
+
+**Verification:** 7 new camera tests (half-way interpolation, exact landing, cancellation, easing
+endpoints, negative delta), 119/119 total.
+
+---

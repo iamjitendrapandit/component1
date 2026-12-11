@@ -15,9 +15,10 @@ Advanced Software Engineering (ASE) — Leeds Beckett University
 
 ## 1. What this project is
 
-A 3D star chart and space simulation built directly on **C# and Raylib-cs** — no game engine — that
-loads 8,750 real stars within 163 light years (50 pc) of the Sun from the HYG catalogue, renders each one as a glowing sprite in its spectral-class colour,
-and lets you fly through the sky with the mouse and keyboard. The app opens with an animated
+A 3D star chart and space simulation built directly on **C# and Raylib-cs** — no game engine. It
+loads 8,750 real stars within 163 light years (50 pc) of the Sun from the HYG catalogue, renders
+each one as a glowing sprite in its spectral-class colour, and lets you fly through the sky with the
+mouse and keyboard. The app opens with an animated
 fly-in from deep space, streams dust past the camera while you move, and keeps a clickable list of
 the seven nearest stars with distance, bearing and path readouts. Clicking a star (or a list row)
 flies the camera to it and re-centres the list on its neighbourhood. Hovering or clicking a star

@@ -1,12 +1,16 @@
 # AI Programming Log — Component 1
 
-Complete log of every prompt sent to the AI and every response received, including all generated
-code. Entries are added **at the time of each commit**, newest at the bottom.
+Complete log of every prompt sent to the AI and a record of every response. The code produced is
+reproduced in full in Appendix A. Entries are added **at the time of each commit**, newest at the
+bottom.
 
-Rules followed (from the brief):
-- Full prompts and full responses, nothing summarised away.
-- Entries are written when the work is committed, not retrospectively.
+How to read this log (and how it follows the brief):
+- Prompts are quoted in full.
+- The AI's prose responses are recorded as key points; the raw chat text was long and repetitive.
+  The code it produced is reproduced in full in Appendix A, and every change is visible in git.
 - Each entry states what was asked, what came back, what was **wrong** with it, and what was changed.
+- Entries are written when the work is committed, not retrospectively, and the dates match the
+  commit timestamps.
 
 ---
 

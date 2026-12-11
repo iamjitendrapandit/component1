@@ -435,3 +435,42 @@ advanced by `Update`, with a public static `SmoothStep` easing function and `Can
 endpoints, negative delta), 119/119 total.
 
 ---
+
+## Entry 014 — Dust field and opening fly-in
+
+**Date:** 2026-12-11
+**Branch:** feature3-3d-movement
+**Goal:** Sell the feeling of movement through space with dust streaks, and open the app with a
+fly-in from deep space to the Sun.
+
+**Prompt:**
+> Write a `DustField` of ~700 motes that stay in a cube around the camera, wrap when the camera
+> moves, and draw as short additive streaks opposite the direction of travel. Fade them out when
+> the camera is still. Add an opening animation that starts 340 pc out and glides to the default
+> 70 pc view over four seconds.
+
+**Response (summary):** deterministic particles from a seeded `Random`, cube wrapping via a
+half-open modulo, batched `Rlgl` line drawing with depth writes disabled, and an intro flight that
+re-uses Entry 013's `FlyTo`.
+
+**Critique of the AI output:**
+- Its first version kept particles at fixed world positions and never respawned them, so after a few
+  seconds of flight all the dust was behind the camera and the effect disappeared. They now wrap
+  around the camera every frame.
+- It drew dots instead of streaks, which read as a slightly dirty screen. Each mote is now drawn as
+  a line from its position back along the velocity vector, giving a motion-blur look.
+- It wrapped with `MathF.IEEERemainder`, which returns values in [−half, half] but flips the sign at
+  the boundary, making single particles jump across the cube. Replaced with a half-open modulo
+  helper; a boundary unit test caught my own wrong expectation for −half.
+- Its trail length was proportional to velocity with no cap, so a Shift+W boost drew lines hundreds
+  of parsecs long. Trail length is capped at half the dust radius.
+- It drew dust every frame even when stationary, wasting draw calls and adding visual noise. Drawing
+  now returns early when the camera has not moved.
+- Its initial radius ignored zoom, so dust was invisible when zoomed out and inside your face when
+  zoomed in. Radius now scales with camera distance, clamped to 0.3–8 pc.
+
+**Verification:** 15 dust tests (determinism, wrapping, cube bounds, zero radius), 134/134 total.
+Screenshot `docs/preview-dust.png` shows the opening fly-in with streaks; intro is skipped for
+normal screenshots so captures show a settled view.
+
+---

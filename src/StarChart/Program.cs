@@ -12,6 +12,7 @@ var stars = StarCollection.Load(dataPath);
 var facts = StarFacts.Load(Path.Combine(AppContext.BaseDirectory, "data", "star-facts.json"));
 var field = new StarField(stars);
 var camera = new OrbitCamera();
+var dust = new DustField();
 
 Console.WriteLine($"Loaded {field.StarCount} stars ({field.NamedCount} named) from {dataPath}");
 Console.WriteLine($"Curated facts for {facts.Count} stars");
@@ -45,7 +46,22 @@ if (double.TryParse(Environment.GetEnvironmentVariable("STAR_CHART_ZOOM"), out v
 
 // Development aid: set STAR_CHART_SCREENSHOT=/path/shot.png to capture the rendered frame and exit.
 var screenshotPath = Environment.GetEnvironmentVariable("STAR_CHART_SCREENSHOT");
+var screenshotFrame = int.TryParse(
+    Environment.GetEnvironmentVariable("STAR_CHART_SCREENSHOT_FRAME"), out var requestedFrame)
+    ? requestedFrame
+    : 45;
+var forceIntro = Environment.GetEnvironmentVariable("STAR_CHART_INTRO") == "1";
 var frame = 0;
+
+// Opening fly-in: start far outside the local bubble and glide in to the Sun. Skipped for
+// screenshots unless STAR_CHART_INTRO=1, so captures show the settled view.
+if (forceIntro || string.IsNullOrEmpty(screenshotPath))
+{
+    camera.SetDistance(camera.MaxDistance - 60f);
+    camera.FlyTo(Vector3.Zero, OrbitCamera.DefaultDistance, 4f);
+}
+
+var previousCameraPosition = camera.Position;
 
 while (!Raylib.WindowShouldClose())
 {
@@ -101,6 +117,12 @@ while (!Raylib.WindowShouldClose())
 
     camera.Update(dt);
 
+    var cameraPosition = camera.Position;
+    var velocity = cameraPosition - previousCameraPosition;
+    previousCameraPosition = cameraPosition;
+    var dustRadius = Math.Clamp(camera.Distance * 0.09f, 0.3f, 8f);
+    dust.Update(cameraPosition, dustRadius);
+
     // Click-to-pin: press, release with almost no movement.
     if (Raylib.IsMouseButtonPressed(MouseButton.Left))
     {
@@ -136,6 +158,10 @@ while (!Raylib.WindowShouldClose())
         Raylib.EndMode3D();
     }
 
+    Raylib.BeginMode3D(camera.Camera);
+    dust.Draw(camera.Camera, velocity, (float)Raylib.GetTime());
+    Raylib.EndMode3D();
+
     field.Draw(camera.Camera, showUnnamed, showLabels, (float)Raylib.GetTime());
 
     // Highlight the star under the cursor, and any pinned star.
@@ -166,7 +192,7 @@ while (!Raylib.WindowShouldClose())
     Raylib.EndDrawing();
 
     frame++;
-    if (!string.IsNullOrEmpty(screenshotPath) && frame == 45)
+    if (!string.IsNullOrEmpty(screenshotPath) && frame == screenshotFrame)
     {
         Raylib.TakeScreenshot(screenshotPath);
         break;

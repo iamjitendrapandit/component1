@@ -37,6 +37,12 @@ var searchQuery = string.Empty;
 var searchResults = new List<SearchHit>();
 var searchHighlight = 0;
 
+// Display filters. The presets give the +/- buttons and [ ] , . keys sensible steps.
+var showFilters = false;
+var filter = new StarFilter();
+var distancePresets = new[] { 10.0, 25.0, 50.0, 100.0, 163.0, double.PositiveInfinity };
+var magnitudePresets = new[] { 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 20.0 };
+
 // Navigation state: which star the local list is centred on, where we are flying to, and how far
 // the camera has travelled since the last reset.
 var focusIndex = SolIndex(stars);
@@ -84,6 +90,15 @@ var previousCameraPosition = camera.Position;
 
 const int searchPanelX = (ScreenWidth - SearchPanel.Width) / 2;
 const int searchPanelY = 118;
+var filterX = ScreenWidth - FilterPanel.Width - 12;
+const int filterY = 220;
+
+// Development aid: STAR_CHART_FILTER=G opens the filter panel with that spectral class selected.
+if (Environment.GetEnvironmentVariable("STAR_CHART_FILTER") is { Length: > 0 } filterAid)
+{
+    filter = filter with { SpectralClass = char.ToUpperInvariant(filterAid[0]) };
+    showFilters = true;
+}
 
 // Development aid: STAR_CHART_SEARCH=<query> opens the search overlay pre-filled.
 if (Environment.GetEnvironmentVariable("STAR_CHART_SEARCH") is { Length: > 0 } initialSearch)
@@ -196,15 +211,26 @@ while (running && !Raylib.WindowShouldClose())
     if (Raylib.IsKeyPressed(KeyboardKey.N)) showLabels = !showLabels;
     if (Raylib.IsKeyPressed(KeyboardKey.G)) showGrid = !showGrid;
 
-    // Open the search palette. "/" is the quick key; Ctrl+F also works.
-    if (Raylib.IsKeyPressed(KeyboardKey.Slash) ||
-        ((Raylib.IsKeyDown(KeyboardKey.LeftControl) || Raylib.IsKeyDown(KeyboardKey.RightControl)) &&
-         Raylib.IsKeyPressed(KeyboardKey.F)))
+    // Open the search palette. "/" is the quick key; Ctrl+F also works. Plain F toggles filters.
+    var control = Raylib.IsKeyDown(KeyboardKey.LeftControl) || Raylib.IsKeyDown(KeyboardKey.RightControl);
+    if (Raylib.IsKeyPressed(KeyboardKey.Slash) || (control && Raylib.IsKeyPressed(KeyboardKey.F)))
     {
         searchOpen = true;
         searchQuery = string.Empty;
         searchResults.Clear();
         searchHighlight = 0;
+    }
+    else if (Raylib.IsKeyPressed(KeyboardKey.F))
+    {
+        showFilters = !showFilters;
+    }
+
+    if (showFilters)
+    {
+        if (Raylib.IsKeyPressed(KeyboardKey.LeftBracket)) StepDistance(-1);
+        if (Raylib.IsKeyPressed(KeyboardKey.RightBracket)) StepDistance(1);
+        if (Raylib.IsKeyPressed(KeyboardKey.Comma)) StepMagnitude(-1);
+        if (Raylib.IsKeyPressed(KeyboardKey.Period)) StepMagnitude(1);
     }
     }
 
@@ -247,19 +273,24 @@ while (running && !Raylib.WindowShouldClose())
     }
     else
     {
-    // The star list takes priority: clicks on a row fly there, and stars behind the panel are
-    // not picked.
+    // Panels take priority over the sky: stars behind them are not picked, and clicks change
+    // filters or fly to a list row.
     var listBounds = LocalStarPanel.Bounds(listX, listY, neighbours.Count);
     var overList = Raylib.CheckCollisionPointRec(mouse, listBounds);
+    var overFilters = showFilters && Raylib.CheckCollisionPointRec(mouse, FilterPanel.Bounds(filterX, filterY));
     listHover = LocalStarPanel.HitTest(mouse, listX, listY, neighbours.Count);
 
-    hovered = overList
+    hovered = overList || overFilters
         ? null
-        : field.Pick(camera.Camera, mouse, ScreenWidth, ScreenHeight, showUnnamed);
+        : field.Pick(camera.Camera, mouse, ScreenWidth, ScreenHeight, showUnnamed, filter: filter);
 
     if (Raylib.IsMouseButtonReleased(MouseButton.Left) && !pressMoved)
     {
-        if (listHover is int row)
+        if (overFilters)
+        {
+            ApplyFilterAction(FilterPanel.HitTest(mouse, filterX, filterY));
+        }
+        else if (listHover is int row)
         {
             FlyToStar(neighbours[row].Index);
         }
@@ -309,7 +340,7 @@ while (running && !Raylib.WindowShouldClose())
     dust.Draw(camera.Camera, velocity, (float)Raylib.GetTime());
     Raylib.EndMode3D();
 
-    field.Draw(camera.Camera, showUnnamed, showLabels, (float)Raylib.GetTime());
+    field.Draw(camera.Camera, showUnnamed, showLabels, (float)Raylib.GetTime(), filter);
 
     // Highlight the star under the cursor, and any pinned star.
     if (hovered is int hoverIndex)
@@ -339,7 +370,7 @@ while (running && !Raylib.WindowShouldClose())
             $"bearing {FlightMath.BearingDegrees(delta):0}°   path {FlightMath.PathDegrees(delta):+0;-0;0}°";
     }
 
-    DrawHud(camera, field, showUnnamed, showLabels, showGrid, boost > 1f, selected is not null, focusLine, navLine, targetLine);
+    DrawHud(camera, field, showUnnamed, showLabels, showGrid, showFilters, boost > 1f, selected is not null, filter, focusLine, navLine, targetLine);
 
     int? activeRow = null;
     if (targetIndex is int activeTarget)
@@ -352,6 +383,17 @@ while (running && !Raylib.WindowShouldClose())
     }
 
     LocalStarPanel.Draw(neighbours, focusStar.DisplayName, listX, listY, listHover, activeRow);
+
+    if (showFilters)
+    {
+        FilterPanel.Draw(
+            filter,
+            field.VisibleCount(showUnnamed, filter),
+            field.StarCount,
+            filterX,
+            filterY,
+            mouse);
+    }
 
     var infoIndex = selected ?? hovered;
     if (infoIndex is int index && index >= 0 && index < field.StarCount)
@@ -400,13 +442,15 @@ static void DrawHud(
     bool showUnnamed,
     bool showLabels,
     bool showGrid,
+    bool showFilters,
     bool boosting,
     bool hasSelection,
+    StarFilter filter,
     string focusLine,
     string navLine,
     string targetLine)
 {
-    var visible = field.VisibleCount(showUnnamed);
+    var visible = field.VisibleCount(showUnnamed, filter);
     var panel = new Color(0, 0, 0, 175);
 
     Raylib.DrawRectangle(12, 12, 560, 200, panel);
@@ -419,6 +463,7 @@ static void DrawHud(
     Raylib.DrawText($"FPS: {Raylib.GetFPS()}{(boosting ? "   BOOST x5" : string.Empty)}", 24, 160, 14, Color.DarkGray);
 
     var flags = $"Unnamed {(showUnnamed ? "ON" : "OFF")}  |  Labels {(showLabels ? "ON" : "OFF")}  |  Grid {(showGrid ? "ON" : "OFF")}" +
+                $"  |  Filters {(showFilters ? "ON" : "OFF")}" +
                 (hasSelection ? "  |  PINNED" : string.Empty);
     Raylib.DrawText(flags, 24, 181, 14, Color.SkyBlue);
 
@@ -436,6 +481,64 @@ static Vector3 PositionOf(StarCollection stars, int index)
 
 static int SolIndex(StarCollection stars) =>
     Enumerable.Range(0, stars.Count).First(index => stars.Stars[index].DisplayName == "Sol");
+
+void StepDistance(int direction)
+{
+    var index = Array.FindIndex(
+        distancePresets,
+        preset => (double.IsPositiveInfinity(preset) && double.IsPositiveInfinity(filter.MaxDistanceLightYears)) ||
+                  Math.Abs(preset - filter.MaxDistanceLightYears) < 0.01);
+
+    if (index < 0)
+    {
+        index = Math.Max(0, Array.FindLastIndex(distancePresets, preset => preset <= filter.MaxDistanceLightYears));
+    }
+
+    var next = Math.Clamp(index + direction, 0, distancePresets.Length - 1);
+    filter = filter with { MaxDistanceLightYears = distancePresets[next] };
+}
+
+void StepMagnitude(int direction)
+{
+    var index = Array.FindIndex(
+        magnitudePresets, preset => Math.Abs(preset - filter.MaxMagnitude) < 0.01);
+
+    if (index < 0)
+    {
+        index = Math.Max(0, Array.FindLastIndex(magnitudePresets, preset => preset <= filter.MaxMagnitude));
+    }
+
+    var next = Math.Clamp(index + direction, 0, magnitudePresets.Length - 1);
+    filter = filter with { MaxMagnitude = magnitudePresets[next] };
+}
+
+void ApplyFilterAction(FilterAction action)
+{
+    switch (action.Kind)
+    {
+        case FilterActionKind.Spectral:
+            filter = filter with
+            {
+                SpectralClass = action.SpectralClass == '\0' ? null : action.SpectralClass,
+            };
+            break;
+        case FilterActionKind.NamedOnly:
+            filter = filter with { NamedOnly = !filter.NamedOnly };
+            break;
+        case FilterActionKind.DistanceDown:
+            StepDistance(-1);
+            break;
+        case FilterActionKind.DistanceUp:
+            StepDistance(1);
+            break;
+        case FilterActionKind.MagnitudeDown:
+            StepMagnitude(-1);
+            break;
+        case FilterActionKind.MagnitudeUp:
+            StepMagnitude(1);
+            break;
+    }
+}
 
 void RefreshSearch()
 {

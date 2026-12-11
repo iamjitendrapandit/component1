@@ -118,6 +118,15 @@ StarChart.Rendering.SearchPanel
     Command-palette search overlay: dimmed backdrop, query box, highlighted result rows with
     spectral type / distance / constellation, mouse and keyboard hit-testing.
 
+StarChart.Navigation.StarFilter
+    Immutable display filter: spectral class, maximum distance, faintest magnitude and a
+    named-only toggle. Matches stars, counts a collection, and extracts the class letter from
+    spectral types with lower-case prefixes.
+
+StarChart.Rendering.FilterPanel
+    Right-hand filter panel with spectral chips, distance / brightness steppers, a named-only
+    toggle and a live visible count. Click hit-testing returns a typed action.
+
 StarChart.Models.StarDescription
     Builds a plain-English sentence for any star from its spectral and luminosity class,
     e.g. "An orange giant in Scorpius, 63.7 ly from the Sun."
@@ -167,6 +176,9 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 | Click a list row, or keys 1–7 | Fly to that local star |
 | Click again, or ESC | Unpin |
 | / or Ctrl+F | Search stars by name or catalogue ID |
+| F | Show / hide the filter panel |
+| [ / ] | Filter distance down / up (10, 25, 50, 100, 163 ly, all) |
+| , / . | Filter brightness down / up (mag 2, 4, 6, 8, 10, 12, all) |
 | Launch | Opening fly-in from 340 pc to the Sun |
 | R | Reset view |
 | U | Show / hide stars without a proper name |
@@ -184,6 +196,7 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 - [x] Feature 3 — 3D movement (fly-in animation, dust, clickable star list, distance/bearing/path)
 - [ ] Feature 4 — Additional facilities
   - [x] Live catalogue search and go-to (`StarSearch`, `SearchPanel`)
+  - [x] Spectral / distance / brightness / named-only filters (`StarFilter`, `FilterPanel`)
 
 ---
 

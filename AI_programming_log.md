@@ -565,3 +565,47 @@ text). 179/179 total. Screenshot `docs/preview-search.png` shows "sirius" return
 A0m, 8.6 ly and CMa.
 
 ---
+
+## Entry 017 — Feature 4: spectral, distance and brightness filters
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** Let the user narrow 8,750 stars down by spectral class, distance, brightness and whether
+the star has a proper name, with a panel and keyboard shortcuts.
+
+**Prompt:**
+> Add an immutable `StarFilter` with spectral class, maximum distance in light years, faintest
+> magnitude and named-only criteria. Make the star field draw, label and pick only matching stars,
+> and show the count in the HUD. Add a right-hand filter panel with O/B/A/F/G/K/M chips, +/- steps
+> for distance and brightness, a named-only checkbox, and keys [ ] , . to change distance and
+> brightness. Keep the matching logic pure and unit tested.
+
+**Response (summary):** a record-style `StarFilter` with `Matches`, `Count`, `IsEmpty` and
+`ClassOf`; optional `StarFilter` parameters on `StarField.Draw`, `SelectLabels`, `Pick` and
+`VisibleCount`; a `FilterPanel` returning typed `FilterAction`s; and Program state plus preset
+stepping.
+
+**Critique of the AI output:**
+- Its `ClassOf` scanned for the first letter in "OBAFGKM", which turned the white-dwarf type "DA2"
+  into an A-type star. The first uppercase letter is the class, which keeps D for white dwarfs and
+  still skips the lower-case "sd" prefix in "sdM4".
+- Its first integration filtered only `Draw`, so hidden stars were still labelled, could be picked
+  through the HUD, and were included in the visible count. One `Passes` helper now guards drawing,
+  labels, picking and counting.
+- Its panel clicks also fell through to the star-picking code, selecting a star behind the panel.
+  Both the local list and the filter panel are now hit-tested first and suppress sky picking.
+- Its distance stepper used `Math.Abs(infinity - infinity)`, which is NaN, so the "All" preset never
+  matched itself. Infinity is now compared explicitly, and the stepper clamps at both ends.
+- It called the magnitude control "brightness" but stepped in the opposite intuitive direction:
+  a larger magnitude is a fainter star. The UI now says "BRIGHTNESS" with the magnitude value and
+  documents that `,` shows fewer/fainter stars and `.` shows more.
+- Its named-only count test expected one star but the sample included Sol, which is named. The
+  expectation was corrected rather than changing the filter to special-case the Sun.
+- It drew the panel before the search overlay but after the local list, so a search result could
+  be hidden behind it. Both are now drawn last, search after filters.
+
+**Verification:** 20 filter tests (class extraction, each criterion, AND-combination, empty filter,
+counting) plus three star-field integration tests (visible count, picking, labels). 199/199 total.
+Screenshot `docs/preview-filters.png` shows the G-class filter with 1,935 of 8,750 stars visible.
+
+---

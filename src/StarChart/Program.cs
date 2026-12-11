@@ -55,6 +55,11 @@ var photoRequested = false;
 var photoMessage = string.Empty;
 var photoMessageTimer = 0f;
 
+// Measurement tool: click two stars to get their separation and angular separation from the Sun.
+var measureMode = false;
+int? measureFirst = null;
+int? measureSecond = null;
+
 // Navigation state: which star the local list is centred on, where we are flying to, and how far
 // the camera has travelled since the last reset.
 var focusIndex = SolIndex(stars);
@@ -106,6 +111,9 @@ var filterX = ScreenWidth - FilterPanel.Width - 12;
 const int filterY = 220;
 const int mapX = ScreenWidth - Minimap.Size - 12;
 const int mapY = ScreenHeight - Minimap.Size - 116;
+
+const int measurePanelX = (ScreenWidth - MeasurementPanel.Width) / 2;
+const int measurePanelY = ScreenHeight - 104 - MeasurementPanel.Height - 10;
 
 // Development aid: STAR_CHART_FILTER=G opens the filter panel with that spectral class selected.
 if (Environment.GetEnvironmentVariable("STAR_CHART_FILTER") is { Length: > 0 } filterAid)
@@ -161,6 +169,33 @@ if (Environment.GetEnvironmentVariable("STAR_CHART_TOUR") == "1")
 if (Environment.GetEnvironmentVariable("STAR_CHART_PHOTO") == "1")
 {
     photoMode = true;
+}
+
+// Development aid: STAR_CHART_MEASURE=Sirius,Vega opens a prepared measurement.
+if (Environment.GetEnvironmentVariable("STAR_CHART_MEASURE") is { Length: > 0 } measureAid)
+{
+    var names = measureAid.Split(
+        ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    if (names.Length > 0)
+    {
+        var first = FindStarIndex(names[0]);
+        if (first >= 0)
+        {
+            measureFirst = first;
+            measureMode = true;
+        }
+    }
+
+    if (names.Length > 1)
+    {
+        var second = FindStarIndex(names[1]);
+        if (second >= 0 && second != measureFirst)
+        {
+            measureSecond = second;
+            measureMode = true;
+        }
+    }
 }
 
 while (running && !Raylib.WindowShouldClose())
@@ -270,6 +305,16 @@ while (running && !Raylib.WindowShouldClose())
         photoRequested = true;
     }
 
+    if (Raylib.IsKeyPressed(KeyboardKey.C))
+    {
+        measureMode = !measureMode;
+        if (!measureMode)
+        {
+            measureFirst = null;
+            measureSecond = null;
+        }
+    }
+
     // Open the search palette. "/" is the quick key; Ctrl+F also works. Plain F toggles filters.
     var control = Raylib.IsKeyDown(KeyboardKey.LeftControl) || Raylib.IsKeyDown(KeyboardKey.RightControl);
     if (Raylib.IsKeyPressed(KeyboardKey.Slash) || (control && Raylib.IsKeyPressed(KeyboardKey.F)))
@@ -299,6 +344,9 @@ while (running && !Raylib.WindowShouldClose())
         if (tour is null)
         {
             StartTour();
+            measureMode = false;
+            measureFirst = null;
+            measureSecond = null;
         }
         else
         {
@@ -374,9 +422,11 @@ while (running && !Raylib.WindowShouldClose())
     var overList = Raylib.CheckCollisionPointRec(mouse, listBounds);
     var overFilters = showFilters && Raylib.CheckCollisionPointRec(mouse, FilterPanel.Bounds(filterX, filterY));
     var overMap = showMinimap && Raylib.CheckCollisionPointRec(mouse, Minimap.Bounds(mapX, mapY));
+    var measureVisible = measureMode || (measureFirst is not null && measureSecond is not null);
+    var overMeasure = measureVisible && Raylib.CheckCollisionPointRec(mouse, MeasurementPanel.Bounds(measurePanelX, measurePanelY));
     listHover = LocalStarPanel.HitTest(mouse, listX, listY, neighbours.Count);
 
-    hovered = overList || overFilters || overMap || tour is not null
+    hovered = overList || overFilters || overMap || overMeasure || tour is not null
         ? null
         : field.Pick(camera.Camera, mouse, ScreenWidth, ScreenHeight, showUnnamed, filter: filter);
 
@@ -386,13 +436,24 @@ while (running && !Raylib.WindowShouldClose())
         {
             ApplyFilterAction(FilterPanel.HitTest(mouse, filterX, filterY));
         }
+        else if (overMeasure)
+        {
+            // The panel is read-only; clicking it should not change the selection.
+        }
         else if (listHover is int row)
         {
             FlyToStar(neighbours[row].Index);
         }
         else if (hovered is int picked)
         {
-            FlyToStar(picked);
+            if (measureMode)
+            {
+                UpdateMeasurement(picked);
+            }
+            else
+            {
+                FlyToStar(picked);
+            }
         }
         else
         {
@@ -411,7 +472,13 @@ while (running && !Raylib.WindowShouldClose())
 
     if (Raylib.IsKeyPressed(KeyboardKey.Escape))
     {
-        if (tour is not null)
+        if (measureMode || measureFirst is not null || measureSecond is not null)
+        {
+            measureMode = false;
+            measureFirst = null;
+            measureSecond = null;
+        }
+        else if (tour is not null)
         {
             tour = null;
         }
@@ -442,6 +509,16 @@ while (running && !Raylib.WindowShouldClose())
 
     field.Draw(camera.Camera, showUnnamed, showLabels, (float)Raylib.GetTime(), filter);
 
+    if (!photoMode && measureFirst is int lineFirst && measureSecond is int lineSecond)
+    {
+        Raylib.BeginMode3D(camera.Camera);
+        Raylib.DrawLine3D(
+            field.PositionOf(lineFirst),
+            field.PositionOf(lineSecond),
+            new Color(110, 220, 255, 255));
+        Raylib.EndMode3D();
+    }
+
     if (!photoMode)
     {
     if (tour is null)
@@ -455,6 +532,16 @@ while (running && !Raylib.WindowShouldClose())
     if (selected is int selectedIndex)
     {
         DrawRing(field.Project(camera.Camera, selectedIndex, ScreenWidth, ScreenHeight), new Color(120, 200, 255, 255));
+    }
+
+    if (measureFirst is int markerFirst)
+    {
+        DrawMarker(field.Project(camera.Camera, markerFirst, ScreenWidth, ScreenHeight), "A", new Color(120, 220, 255, 255));
+    }
+
+    if (measureSecond is int markerSecond)
+    {
+        DrawMarker(field.Project(camera.Camera, markerSecond, ScreenWidth, ScreenHeight), "B", new Color(255, 190, 120, 255));
     }
 
     var focusStar = stars.Stars[focusIndex];
@@ -474,7 +561,7 @@ while (running && !Raylib.WindowShouldClose())
             $"bearing {FlightMath.BearingDegrees(delta):0}°   path {FlightMath.PathDegrees(delta):+0;-0;0}°";
     }
 
-    DrawHud(camera, field, showUnnamed, showLabels, showGrid, showFilters, showMinimap, boost > 1f, selected is not null, filter, focusLine, navLine, targetLine);
+    DrawHud(camera, field, showUnnamed, showLabels, showGrid, showFilters, showMinimap, measureMode, boost > 1f, selected is not null, filter, focusLine, navLine, targetLine);
 
     int? activeRow = null;
     if (targetIndex is int activeTarget)
@@ -512,6 +599,17 @@ while (running && !Raylib.WindowShouldClose())
             showUnnamed,
             filter,
             targetIndex);
+    }
+
+    if (measureMode || (measureFirst is not null && measureSecond is not null))
+    {
+        var first = measureFirst is int firstIndex ? stars.Stars[firstIndex].DisplayName : null;
+        var second = measureSecond is int secondIndex ? stars.Stars[secondIndex].DisplayName : null;
+        var pair = measureFirst is int pairFirst && measureSecond is int pairSecond
+            ? StarMeasurement.Between(stars.Stars, pairFirst, pairSecond)
+            : null;
+
+        MeasurementPanel.Draw(measureMode, first, second, pair, measurePanelX, measurePanelY);
     }
 
     var infoIndex = selected ?? hovered;
@@ -583,6 +681,7 @@ static void DrawHud(
     bool showGrid,
     bool showFilters,
     bool showMinimap,
+    bool measuring,
     bool boosting,
     bool hasSelection,
     StarFilter filter,
@@ -604,13 +703,14 @@ static void DrawHud(
 
     var flags = $"Unnamed {(showUnnamed ? "ON" : "OFF")}  |  Labels {(showLabels ? "ON" : "OFF")}  |  Grid {(showGrid ? "ON" : "OFF")}" +
                 $"  |  Filters {(showFilters ? "ON" : "OFF")}  |  Map {(showMinimap ? "ON" : "OFF")}" +
+                (measuring ? "  |  MEASURE" : string.Empty) +
                 (hasSelection ? "  |  PINNED" : string.Empty);
     Raylib.DrawText(flags, 24, 181, 14, Color.SkyBlue);
 
     Raylib.DrawRectangle(12, ScreenHeight - 104, 940, 92, panel);
     Raylib.DrawText("Click a star or list row to fly there   |   1-7: fly to a local star   |   R: reset", 24, ScreenHeight - 94, 16, Color.SkyBlue);
     Raylib.DrawText("Wheel or Z/X zoom   |   Left drag orbit   |   Right drag pan   |   Shift boost x5   |   Hover = details", 24, ScreenHeight - 70, 16, Color.LightGray);
-    Raylib.DrawText("W/S fly   A/D strafe   Q/E up-down   Arrows pan   T tour   P photo   U/N/G/M toggles   ESC quit", 24, ScreenHeight - 46, 16, Color.LightGray);
+    Raylib.DrawText("W/S fly   A/D strafe   Q/E up-down   Arrows pan   T tour   P photo   C measure   ESC quit", 24, ScreenHeight - 46, 16, Color.LightGray);
 }
 
 static Vector3 PositionOf(StarCollection stars, int index)
@@ -621,6 +721,48 @@ static Vector3 PositionOf(StarCollection stars, int index)
 
 static int SolIndex(StarCollection stars) =>
     Enumerable.Range(0, stars.Count).First(index => stars.Stars[index].DisplayName == "Sol");
+
+int FindStarIndex(string name)
+{
+    for (var i = 0; i < stars.Count; i++)
+    {
+        if (string.Equals(stars.Stars[i].DisplayName, name, StringComparison.OrdinalIgnoreCase))
+        {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+void UpdateMeasurement(int picked)
+{
+    if (measureFirst is null || measureSecond is not null)
+    {
+        measureFirst = picked;
+        measureSecond = null;
+    }
+    else if (picked == measureFirst)
+    {
+        measureFirst = null;
+    }
+    else
+    {
+        measureSecond = picked;
+    }
+}
+
+static void DrawMarker(Vector2? position, string label, Color colour)
+{
+    if (position is not Vector2 point)
+    {
+        return;
+    }
+
+    Raylib.DrawCircleLines((int)point.X, (int)point.Y, 10f, colour);
+    Raylib.DrawCircleLines((int)point.X, (int)point.Y, 11f, colour);
+    Raylib.DrawText(label, (int)point.X + 13, (int)point.Y - 18, 16, colour);
+}
 
 void DrawPhotoOverlay(string message)
 {

@@ -147,6 +147,13 @@ StarChart.Rendering.PhotoMode
     Creates filesystem-safe timestamped screenshot names and the save confirmation, unit tested
     without opening a window.
 
+StarChart.Navigation.StarMeasurement
+    Straight-line distance in light years and angular separation from the Sun for any two stars,
+    with safe handling of the Sun's zero position and invalid pairs.
+
+StarChart.Rendering.MeasurementPanel
+    Bottom-centre panel that walks through point A, point B, then shows distance and angle.
+
 StarChart.Models.StarDescription
     Builds a plain-English sentence for any star from its spectral and luminosity class,
     e.g. "An orange giant in Scorpius, 63.7 ly from the Sun."
@@ -204,6 +211,7 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 | M | Show / hide the local minimap |
 | P | Photo mode (hide every panel) |
 | F12 | In photo mode, save `photo-YYYYMMDD-HHMMSS.png` |
+| C | Toggle the two-star measurement tool |
 | Launch | Opening fly-in from 340 pc to the Sun |
 | R | Reset view |
 | U | Show / hide stars without a proper name |
@@ -225,6 +233,7 @@ are equatorial Cartesian parsecs with the Sun at the origin.
   - [x] Cinematic guided tour with thirteen local stars (`StarTour`, `TourOverlay`)
   - [x] Top-down local minimap with camera heading (`StarMap`, `Minimap`)
   - [x] Clean photo mode with timestamped F12 captures (`PhotoMode`)
+  - [x] Two-star distance and angular-separation measurement (`StarMeasurement`)
 
 ---
 
@@ -237,6 +246,18 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 ![Flying to Sirius](docs/preview-flyto.png)
 
 ![Arrived at Sirius](docs/preview-arrived.png)
+
+![Live search](docs/preview-search.png)
+
+![Filter panel](docs/preview-filters.png)
+
+![Guided tour at Sirius](docs/preview-tour.png)
+
+![Local minimap](docs/preview-minimap.png)
+
+![Photo mode](docs/preview-photo.png)
+
+![Measuring Sirius to Vega](docs/preview-measure.png)
 
 ## 7. Development aids
 
@@ -254,6 +275,7 @@ These environment variables are used for reproducible screenshots and demos:
 | `STAR_CHART_TOUR=1` | Start the guided tour |
 | `STAR_CHART_TOUR_STOP=n` | Jump to tour stop n (0-based) |
 | `STAR_CHART_PHOTO=1` | Launch in photo mode |
+| `STAR_CHART_MEASURE=A,B` | Open with a prepared two-star measurement |
 
 ## 8. AI usage declaration
 

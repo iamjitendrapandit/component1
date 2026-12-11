@@ -732,3 +732,47 @@ UI in a photo-mode guard, adds P/F12 handling, saves after `EndDrawing`, and sho
 Screenshot `docs/preview-photo.png` shows the clean chart with only the photo-mode hint.
 
 ---
+
+## Entry 021 — Feature 4: two-star measurement tool
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** A practical astronomy tool: click two stars to see their true separation in light years and
+their angular separation as seen from the Sun, with a line drawn through 3D space.
+
+**Prompt:**
+> Add a `StarMeasurement` helper for straight-line distance in light years and angular separation
+> from the Sun, returning null for the same or invalid star. Add a C-key measurement mode: click a
+> star for point A, a second for B, draw a 3D line and screen markers, and show a bottom panel with
+> both names, distance and angle. Clicking a star while measuring must not fly. Esc closes the
+> measurement first. Keep all maths pure and tested.
+
+**Response (summary):** `StarMeasurement` (3D distance, normalised angular separation, validated
+pair construction), `MeasurementPanel` (guided A/B/final states) and Program state for mode, points,
+click routing, 3D line, markers, HUD flag and a `STAR_CHART_MEASURE` dev aid.
+
+**Critique of the AI output:**
+- Its first distance used only the X and Z axes, treating the chart as flat, so stars separated in
+  declination measured too close together. Distance now includes Y and converts parsecs to light
+  years; the test compares a known 3D diagonal.
+- Its angular separation normalised both position vectors without checking for zero. The Sun sits
+  at the origin, so measuring from Sol produced NaN. Zero-length directions now return 0 degrees.
+- `Between` initially accepted the same index twice and negative indexes, producing a pair with a
+  meaningless 0 ly result. It now validates both indexes and rejects identical stars.
+- Its click handler flew the camera to a star even in measurement mode, moving the observer between
+  setting A and B. Measurement clicks now only set points; list rows still fly, which is explicit.
+- It drew the measurement line during the star-field pass, so the additive star sprites painted
+  over it. The line is drawn in a separate 3D pass after the field.
+- It left the A/B markers and line visible after C or Esc closed the mode. Both are cleared, and the
+  Escape chain now closes measurement before the tour, selection or app.
+- Its panel was click-through: clicking it also unpinned the selected star. The panel rectangle is
+  now part of the hit-test guard and swallows clicks.
+- It drew the line in photo mode, spoiling clean captures. The line and markers are suppressed there.
+- It read the departed star names on every draw but built the pair inside the panel. The panel now
+  receives a validated `StarPair` and only formats it.
+
+**Verification:** 13 measurement cases (3D distance, zero distance, 90/0/180-degree angles, origin
+safety, pair construction, invalid indexes) plus the full 234/234 suite. Screenshot
+`docs/preview-measure.png` shows Sirius to Vega: 33.17 ly apart and 157.9 degrees apart from the Sun.
+
+---

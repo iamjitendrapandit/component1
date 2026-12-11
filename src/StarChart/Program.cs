@@ -54,6 +54,7 @@ var photoMode = false;
 var photoRequested = false;
 var photoMessage = string.Empty;
 var photoMessageTimer = 0f;
+var photoHintTimer = 0f;
 
 // Measurement tool: click two stars to get their separation and angular separation from the Sun.
 var measureMode = false;
@@ -169,6 +170,7 @@ if (Environment.GetEnvironmentVariable("STAR_CHART_TOUR") == "1")
 if (Environment.GetEnvironmentVariable("STAR_CHART_PHOTO") == "1")
 {
     photoMode = true;
+    photoHintTimer = 4f;
 }
 
 // Development aid: STAR_CHART_MEASURE=Sirius,Vega opens a prepared measurement.
@@ -203,6 +205,7 @@ while (running && !Raylib.WindowShouldClose())
     var dt = Raylib.GetFrameTime();
     var mouse = Raylib.GetMousePosition();
     photoMessageTimer = Math.Max(0f, photoMessageTimer - dt);
+    photoHintTimer = Math.Max(0f, photoHintTimer - dt);
 
     if (Raylib.IsMouseButtonPressed(MouseButton.Left))
     {
@@ -297,6 +300,7 @@ while (running && !Raylib.WindowShouldClose())
         if (photoMode)
         {
             tour = null;
+            photoHintTimer = 4f;
         }
     }
 
@@ -472,7 +476,11 @@ while (running && !Raylib.WindowShouldClose())
 
     if (Raylib.IsKeyPressed(KeyboardKey.Escape))
     {
-        if (measureMode || measureFirst is not null || measureSecond is not null)
+        if (photoMode)
+        {
+            photoMode = false;
+        }
+        else if (measureMode || measureFirst is not null || measureSecond is not null)
         {
             measureMode = false;
             measureFirst = null;
@@ -632,7 +640,7 @@ while (running && !Raylib.WindowShouldClose())
 
     if (photoMode)
     {
-        DrawPhotoOverlay(photoMessageTimer > 0f ? photoMessage : string.Empty);
+        DrawPhotoOverlay(photoMessageTimer > 0f ? photoMessage : string.Empty, photoHintTimer > 0f);
     }
 
     if (searchOpen)
@@ -692,7 +700,7 @@ static void DrawHud(
     var visible = field.VisibleCount(showUnnamed, filter);
     var panel = new Color(0, 0, 0, 175);
 
-    Raylib.DrawRectangle(12, 12, 560, 200, panel);
+    Raylib.DrawRectangle(12, 12, 560, 204, panel);
     Raylib.DrawText("3D Star Chart", 24, 22, 22, Color.RayWhite);
     Raylib.DrawText($"Stars: {visible} / {field.StarCount}   Named: {field.NamedCount}   Labelled: {field.LabelCandidateCount}", 24, 50, 16, Color.LightGray);
     Raylib.DrawText($"Zoom: {camera.Distance:0.0} pc   (target {camera.DesiredDistance:0.0})", 24, 72, 16, Color.LightGray);
@@ -701,11 +709,12 @@ static void DrawHud(
     Raylib.DrawText(targetLine, 24, 138, 14, new Color(255, 215, 150, 255));
     Raylib.DrawText($"FPS: {Raylib.GetFPS()}{(boosting ? "   BOOST x5" : string.Empty)}", 24, 160, 14, Color.DarkGray);
 
-    var flags = $"Unnamed {(showUnnamed ? "ON" : "OFF")}  |  Labels {(showLabels ? "ON" : "OFF")}  |  Grid {(showGrid ? "ON" : "OFF")}" +
-                $"  |  Filters {(showFilters ? "ON" : "OFF")}  |  Map {(showMinimap ? "ON" : "OFF")}" +
+    var toggles = $"Unnamed {(showUnnamed ? "ON" : "OFF")}  |  Labels {(showLabels ? "ON" : "OFF")}  |  Grid {(showGrid ? "ON" : "OFF")}";
+    var modes = $"Filters {(showFilters ? "ON" : "OFF")}  |  Map {(showMinimap ? "ON" : "OFF")}" +
                 (measuring ? "  |  MEASURE" : string.Empty) +
                 (hasSelection ? "  |  PINNED" : string.Empty);
-    Raylib.DrawText(flags, 24, 181, 14, Color.SkyBlue);
+    Raylib.DrawText(toggles, 24, 181, 13, Color.SkyBlue);
+    Raylib.DrawText(modes, 24, 197, 13, Color.SkyBlue);
 
     Raylib.DrawRectangle(12, ScreenHeight - 104, 940, 92, panel);
     Raylib.DrawText("Click a star or list row to fly there   |   1-7: fly to a local star   |   R: reset", 24, ScreenHeight - 94, 16, Color.SkyBlue);
@@ -764,12 +773,15 @@ static void DrawMarker(Vector2? position, string label, Color colour)
     Raylib.DrawText(label, (int)point.X + 13, (int)point.Y - 18, 16, colour);
 }
 
-void DrawPhotoOverlay(string message)
+void DrawPhotoOverlay(string message, bool showHint)
 {
-    const string hint = "PHOTO MODE   P exit   F12 save";
-    var hintWidth = Raylib.MeasureText(hint, 13);
-    Raylib.DrawRectangle(ScreenWidth - hintWidth - 36, ScreenHeight - 40, hintWidth + 24, 28, new Color(0, 0, 0, 150));
-    Raylib.DrawText(hint, ScreenWidth - hintWidth - 24, ScreenHeight - 33, 13, new Color(175, 195, 218, 255));
+    if (showHint)
+    {
+        const string hint = "PHOTO MODE   P exit   F12 save";
+        var hintWidth = Raylib.MeasureText(hint, 13);
+        Raylib.DrawRectangle(ScreenWidth - hintWidth - 36, ScreenHeight - 40, hintWidth + 24, 28, new Color(0, 0, 0, 150));
+        Raylib.DrawText(hint, ScreenWidth - hintWidth - 24, ScreenHeight - 33, 13, new Color(175, 195, 218, 255));
+    }
 
     if (string.IsNullOrEmpty(message))
     {

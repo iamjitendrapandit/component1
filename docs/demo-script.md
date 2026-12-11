@@ -83,7 +83,7 @@
 **On screen:**
 1. Press `F` to open the filter panel.
 2. Click the **K** spectral chip. Point at the changed star count.
-3. Press `]` once to change the distance limit, then `,` once to change the brightness limit.
+3. Press `[` twice to step the distance limit down (all → 163 → 100 ly), then `,` twice to step the brightness limit down (all → mag 12 → mag 10).
 4. Click **Named stars only**. Point at the count again.
 5. Click **All** under spectral class and click the named-only checkbox again to reset.
 6. Press `F` to close the panel.

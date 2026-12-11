@@ -14,25 +14,49 @@ Advanced Software Engineering (ASE) — Leeds Beckett University
 
 ## 1. What this project is
 
-*(Fill in once the software is built — a complete description of what it does.)*
+A 3D star chart and space simulation that loads 8,750 real stars within 163 light years (50 pc) of
+the Sun from the HYG catalogue, renders each one as a glowing sprite in its spectral-class colour,
+and lets you fly through the sky with the mouse and keyboard. The app opens with an animated
+fly-in from deep space, streams dust past the camera while you move, and keeps a clickable list of
+the seven nearest stars with distance, bearing and path readouts. Clicking a star (or a list row)
+flies the camera to it and re-centres the list on its neighbourhood. Hovering or clicking a star
+also opens a details panel with its real astronomical designations (proper name, Bayer, Flamsteed,
+HIP, HD, Gliese), position, brightness, distance, constellation, and — for well-known stars —
+curated facts such as age and who discovered it.
 
-A 3D star chart and space simulation that loads 8,750 real stars within 163 light years from the
-HYG catalogue, renders each one as a glowing sprite in its spectral-class colour, and lets you
-fly through the sky with the mouse and keyboard. The app opens with an animated fly-in from deep
-space, streams dust past the camera while you move, and keeps a clickable list of the seven
-nearest stars with distance, bearing and path readouts. Clicking a star (or a list row) flies the
-camera to it and re-centres the list on its neighbourhood. Hovering or clicking a star also opens
-a details panel with its real astronomical designations (proper name, Bayer, Flamsteed, HIP, HD,
-Gliese), position, brightness, distance, constellation, and — for well-known stars — curated facts
-such as age and who discovered it.
+Around that core, Feature 4 adds five facilities:
+
+- **Live search** (`/` or `Ctrl+F`) across names, Bayer/Flamsteed/variable designations, HIP/HD/
+  Gliese numbers and constellations, with ranked results and Enter-to-fly.
+- **Display filters** (`F`) by spectral class, distance, faintest magnitude and named-only stars,
+  with a live visible count.
+- **Guided tour** (`T`): a cinematic thirteen-stop journey through the local neighbourhood with
+  captions, letterboxing and next/previous control.
+- **Local minimap** (`M`): a top-down map of the nearest 25 light years, showing the focus, nearby
+  stars and the camera's position and heading.
+- **Photo mode** (`P`, F12 to save) for clean captures, plus a **two-star measurement** tool (`C`)
+  that reports true separation in light years and angular separation as seen from the Sun.
 
 ---
 
 ## 2. Choice of AI system and why
 
-*(Required by the brief — replace this paragraph with your own reasoning.)*
+I used **OpenCode** (an agentic coding harness) running the **DeepSeek V4.1 Flash Free** model.
 
-I used **[AI tool + version]** because ...
+- **It works directly on the repository.** OpenCode can read and edit files, run `dotnet build`
+  and `dotnet test`, inspect screenshots and drive git. That let me work feature-by-feature —
+  prompt, review the diff, run the tests, capture a preview, commit — instead of copying code out
+  of a chat window by hand.
+- **The free model was good enough for a project of this size**, and using it left a clear audit
+  trail for the assessment: each prompt, response, critique and verification step is recorded in
+  `AI_programming_log.md`.
+- **I kept control of design and correctness.** Every AI output was reviewed, and several were
+  rejected or rewritten. The logs record the specific failures found (for example, tours that
+  wrapped instead of ending, minimaps that mixed parsecs with light years, and measurement maths
+  that ignored the vertical axis). The AI was treated as a fast junior developer, not an oracle.
+- **Domain questions went to a separate log.** Astronomy choices — catalogue, coordinate
+  conversions, spectral colours, magnitudes, bearing/path definitions, facts — are recorded in
+  `AI_domainExpert_log.md` so programming and domain research can be marked separately.
 
 ---
 
@@ -227,7 +251,7 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 - [x] Feature 2 — 3D visualisation (glowing stars, spectral colours, labels, filter, zoom/pan)
 - [x] Star details — hover/click panel with real designations, generated description, curated facts
 - [x] Feature 3 — 3D movement (fly-in animation, dust, clickable star list, distance/bearing/path)
-- [ ] Feature 4 — Additional facilities
+- [x] Feature 4 — Additional facilities
   - [x] Live catalogue search and go-to (`StarSearch`, `SearchPanel`)
   - [x] Spectral / distance / brightness / named-only filters (`StarFilter`, `FilterPanel`)
   - [x] Cinematic guided tour with thirteen local stars (`StarTour`, `TourOverlay`)
@@ -236,6 +260,8 @@ are equatorial Cartesian parsecs with the Sun at the origin.
   - [x] Two-star distance and angular-separation measurement (`StarMeasurement`)
 
 ---
+
+![Feature 4 overview: chart, local star list and minimap](docs/preview-feature4.png)
 
 ![Feature 2 preview](docs/preview-feature2.png)
 

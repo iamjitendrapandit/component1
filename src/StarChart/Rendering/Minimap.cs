@@ -101,7 +101,8 @@ public static class Minimap
 
         Raylib.DrawText("LOCAL MAP", x + Padding, y + Padding, 12, TitleColour);
         Raylib.DrawText($"{RangeLightYears:0} ly", x + Padding, y + Size - 22, 11, HintColour);
-        Raylib.DrawText($"{drawn} stars", x + Size - 62, y + Size - 22, 11, HintColour);
+        var count = $"{drawn} stars";
+        Raylib.DrawText(count, x + Size - Raylib.MeasureText(count, 11) - Padding, y + Size - 22, 11, HintColour);
 
         var label = focusName.Length > 18 ? focusName[..18] : focusName;
         var labelWidth = Raylib.MeasureText(label, 12);

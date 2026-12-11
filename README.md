@@ -109,6 +109,15 @@ StarChart.Navigation.FlightMath
 StarChart.Rendering.LocalStarPanel
     Clickable local-star list with row hit-testing, hover and active highlights.
 
+StarChart.Navigation.StarSearch
+    Free-text catalogue search across proper names, Greek/Bayer designations, Flamsteed and
+    variable designations, HIP / HD / Gliese numbers and constellations. Ranks by field weight,
+    match type and brightness; strips accents and accepts both "alpha cma" and "α CMa".
+
+StarChart.Rendering.SearchPanel
+    Command-palette search overlay: dimmed backdrop, query box, highlighted result rows with
+    spectral type / distance / constellation, mouse and keyboard hit-testing.
+
 StarChart.Models.StarDescription
     Builds a plain-English sentence for any star from its spectral and luminosity class,
     e.g. "An orange giant in Scorpius, 63.7 ly from the Sun."
@@ -157,6 +166,7 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 | Click a star | Fly to it and pin its details |
 | Click a list row, or keys 1–7 | Fly to that local star |
 | Click again, or ESC | Unpin |
+| / or Ctrl+F | Search stars by name or catalogue ID |
 | Launch | Opening fly-in from 340 pc to the Sun |
 | R | Reset view |
 | U | Show / hide stars without a proper name |
@@ -173,6 +183,7 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 - [x] Star details — hover/click panel with real designations, generated description, curated facts
 - [x] Feature 3 — 3D movement (fly-in animation, dust, clickable star list, distance/bearing/path)
 - [ ] Feature 4 — Additional facilities
+  - [x] Live catalogue search and go-to (`StarSearch`, `SearchPanel`)
 
 ---
 

@@ -518,3 +518,50 @@ hit-testing, and Program wiring for clicks, number keys, landing and readouts.
 dust) and `docs/preview-arrived.png` (list re-centred on Sirius) all captured from the running app.
 
 ---
+
+## Entry 016 — Feature 4: live catalogue search and go-to
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** Feature 4 is open-ended ("think big"), so the first extension is a command-palette search
+that can find a star by any name or catalogue number and fly to it.
+
+**Prompt:**
+> Add a search overlay opened with "/" (and Ctrl+F). It should accept a proper name, a Greek/Bayer
+> designation such as "alpha cma", a Hipparcos / HD / Gliese number, a Flamsteed or variable
+> designation, or a constellation. Show the best eight matches with spectral type, distance and
+> constellation, let me choose with Up/Down or the mouse, and press Enter to fly there. Rank exact
+> names first and strip accents. Keep the search logic in a pure class with tests.
+
+**Response (summary):** `StarSearch.Search` scores candidate strings from each catalogue field,
+`SearchPanel` draws and hit-tests the overlay, and Program adds query capture, ranking state,
+keyboard/mouse selection and a dev-aid `STAR_CHART_SEARCH` variable for screenshots.
+
+**Critique of the AI output:**
+- Its first ranking treated every field equally, so searching "Cen" returned dozens of unrelated
+  stars whose Bayer name merely contained the letters. Fields now carry weights (names 0,
+  catalogue IDs 20, constellation 60) and exact/prefix/word/interior matches add 0–3.
+- It only searched `DisplayName`, which hides the Bayer designation once a star has a proper name.
+  "α CMa" found nothing because Sirius displays as "Sirius". Bayer search text now includes both
+  the spelled-out and glyph forms, so "alpha cma" and "α CMa" both work.
+- It intended to ignore constellations for one- and two-letter queries, but `"CM"` still matched
+  "α CMa" through the display name. That is correct behaviour for a name search, so the test now
+  checks a catalogue-only star in Cen instead; a wrong test expectation was caught rather than
+  coding the search around it.
+- Its text capture accepted any character returned by `GetCharPressed`, including control codes,
+  and had no length limit. Printable ASCII only, capped at 48 characters.
+- It expected Escape to close the overlay, but Raylib's default exit key closes the whole window
+  first. The app now calls `SetExitKey(Null)` and handles Escape explicitly: close search →
+  end tour (later) → unpin → quit.
+- Its click handler reused loop-local state that a top-level local function cannot capture. The
+  mouse position is now passed into `UpdateSearchMouse`, and press/drag tracking moved outside the
+  normal-input branch so clicks in search mode use the same drag threshold.
+- It drew the overlay before the details panel, leaving the details panel on top of the search box.
+  The overlay is now drawn last.
+
+**Verification:** 12 search tests (proper names, fragments, Bayer words and glyphs, HIP/HD/Gliese,
+Flamsteed/variable, constellations, accents, ranking, limits, empty results, tie-breaks, detail
+text). 179/179 total. Screenshot `docs/preview-search.png` shows "sirius" returning Sirius with
+A0m, 8.6 ly and CMa.
+
+---

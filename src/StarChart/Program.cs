@@ -21,10 +21,21 @@ Console.WriteLine($"Curated facts for {facts.Count} stars");
 Raylib.InitWindow(ScreenWidth, ScreenHeight, "Star Chart — ASE Component 1");
 Raylib.SetTargetFPS(60);
 
+// Take over Escape: it closes the search overlay, ends the tour, unpins a star, or quits — in that
+// order. Raylib's default exit key would quit during any of those.
+Raylib.SetExitKey(KeyboardKey.Null);
+var running = true;
+
 var showUnnamed = true;
 var showLabels = true;
 var showGrid = false;
 int? selected = null;
+
+// Search overlay state.
+var searchOpen = false;
+var searchQuery = string.Empty;
+var searchResults = new List<SearchHit>();
+var searchHighlight = 0;
 
 // Navigation state: which star the local list is centred on, where we are flying to, and how far
 // the camera has travelled since the last reset.
@@ -71,6 +82,17 @@ if (forceIntro || string.IsNullOrEmpty(screenshotPath))
 
 var previousCameraPosition = camera.Position;
 
+const int searchPanelX = (ScreenWidth - SearchPanel.Width) / 2;
+const int searchPanelY = 118;
+
+// Development aid: STAR_CHART_SEARCH=<query> opens the search overlay pre-filled.
+if (Environment.GetEnvironmentVariable("STAR_CHART_SEARCH") is { Length: > 0 } initialSearch)
+{
+    searchQuery = initialSearch;
+    searchResults = StarSearch.Search(stars.Stars, searchQuery, 8).ToList();
+    searchOpen = true;
+}
+
 // Development aid: STAR_CHART_FLY=<star name> starts a flight to that star, for demos/screenshots.
 if (Environment.GetEnvironmentVariable("STAR_CHART_FLY") is { Length: > 0 } flyName)
 {
@@ -84,16 +106,34 @@ if (Environment.GetEnvironmentVariable("STAR_CHART_FLY") is { Length: > 0 } flyN
     }
 }
 
-while (!Raylib.WindowShouldClose())
+while (running && !Raylib.WindowShouldClose())
 {
     var dt = Raylib.GetFrameTime();
     var mouse = Raylib.GetMousePosition();
+
+    if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+    {
+        pressPosition = mouse;
+        pressMoved = false;
+    }
+
+    if (Raylib.IsMouseButtonDown(MouseButton.Left) &&
+        Vector2.Distance(mouse, pressPosition) > 5f)
+    {
+        pressMoved = true;
+    }
 
     var boost = Raylib.IsKeyDown(KeyboardKey.LeftShift) || Raylib.IsKeyDown(KeyboardKey.RightShift)
         ? 5f
         : 1f;
     var moveSpeed = camera.Distance * 0.8f * dt * boost;
 
+    if (searchOpen)
+    {
+        UpdateSearchKeyboard();
+    }
+    else
+    {
     var manualInput = false;
 
     // Mouse: left drag orbits, right/middle drag pans the sky.
@@ -156,6 +196,18 @@ while (!Raylib.WindowShouldClose())
     if (Raylib.IsKeyPressed(KeyboardKey.N)) showLabels = !showLabels;
     if (Raylib.IsKeyPressed(KeyboardKey.G)) showGrid = !showGrid;
 
+    // Open the search palette. "/" is the quick key; Ctrl+F also works.
+    if (Raylib.IsKeyPressed(KeyboardKey.Slash) ||
+        ((Raylib.IsKeyDown(KeyboardKey.LeftControl) || Raylib.IsKeyDown(KeyboardKey.RightControl)) &&
+         Raylib.IsKeyPressed(KeyboardKey.F)))
+    {
+        searchOpen = true;
+        searchQuery = string.Empty;
+        searchResults.Clear();
+        searchHighlight = 0;
+    }
+    }
+
     var wasFlying = camera.IsFlying;
     camera.Update(dt);
 
@@ -184,28 +236,24 @@ while (!Raylib.WindowShouldClose())
     var dustRadius = Math.Clamp(camera.Distance * 0.09f, 0.3f, 8f);
     dust.Update(cameraPosition, dustRadius);
 
-    // Click-to-pin: press, release with almost no movement.
-    if (Raylib.IsMouseButtonPressed(MouseButton.Left))
-    {
-        pressPosition = mouse;
-        pressMoved = false;
-    }
-
-    if (Raylib.IsMouseButtonDown(MouseButton.Left) &&
-        Vector2.Distance(mouse, pressPosition) > 5f)
-    {
-        pressMoved = true;
-    }
-
-    // The star list takes priority: clicks on a row fly there, and stars behind the panel are
-    // not picked.
+    int? hovered = null;
     const int listX = 12;
     var listY = 220;
+    int? listHover = null;
+
+    if (searchOpen)
+    {
+        UpdateSearchMouse(mouse);
+    }
+    else
+    {
+    // The star list takes priority: clicks on a row fly there, and stars behind the panel are
+    // not picked.
     var listBounds = LocalStarPanel.Bounds(listX, listY, neighbours.Count);
     var overList = Raylib.CheckCollisionPointRec(mouse, listBounds);
-    var listHover = LocalStarPanel.HitTest(mouse, listX, listY, neighbours.Count);
+    listHover = LocalStarPanel.HitTest(mouse, listX, listY, neighbours.Count);
 
-    var hovered = overList
+    hovered = overList
         ? null
         : field.Pick(camera.Camera, mouse, ScreenWidth, ScreenHeight, showUnnamed);
 
@@ -234,9 +282,17 @@ while (!Raylib.WindowShouldClose())
         }
     }
 
-    if (Raylib.IsKeyPressed(KeyboardKey.Escape) && selected is not null)
+    if (Raylib.IsKeyPressed(KeyboardKey.Escape))
     {
-        selected = null;
+        if (selected is not null)
+        {
+            selected = null;
+        }
+        else
+        {
+            running = false;
+        }
+    }
     }
 
     Raylib.BeginDrawing();
@@ -309,6 +365,11 @@ while (!Raylib.WindowShouldClose())
         StarInfoPanel.Draw(star, hasFacts ? fact : null, anchor, ScreenWidth, ScreenHeight);
     }
 
+    if (searchOpen)
+    {
+        SearchPanel.Draw(searchQuery, searchResults, searchHighlight, mouse, searchPanelX, searchPanelY);
+    }
+
     Raylib.EndDrawing();
 
     frame++;
@@ -375,6 +436,84 @@ static Vector3 PositionOf(StarCollection stars, int index)
 
 static int SolIndex(StarCollection stars) =>
     Enumerable.Range(0, stars.Count).First(index => stars.Stars[index].DisplayName == "Sol");
+
+void RefreshSearch()
+{
+    searchResults = StarSearch.Search(stars.Stars, searchQuery, 8).ToList();
+    searchHighlight = 0;
+}
+
+void UpdateSearchKeyboard()
+{
+    var changed = false;
+    int pressed;
+    while ((pressed = Raylib.GetCharPressed()) != 0)
+    {
+        if (pressed >= 32 && pressed <= 126 && searchQuery.Length < 48)
+        {
+            searchQuery += (char)pressed;
+            changed = true;
+        }
+    }
+
+    if (Raylib.IsKeyPressed(KeyboardKey.Backspace) && searchQuery.Length > 0)
+    {
+        searchQuery = searchQuery[..^1];
+        changed = true;
+    }
+
+    if (changed)
+    {
+        RefreshSearch();
+    }
+
+    if (searchResults.Count > 0)
+    {
+        if (Raylib.IsKeyPressed(KeyboardKey.Down))
+        {
+            searchHighlight = (searchHighlight + 1) % searchResults.Count;
+        }
+
+        if (Raylib.IsKeyPressed(KeyboardKey.Up))
+        {
+            searchHighlight = (searchHighlight - 1 + searchResults.Count) % searchResults.Count;
+        }
+    }
+
+    if (Raylib.IsKeyPressed(KeyboardKey.Enter) || Raylib.IsKeyPressed(KeyboardKey.KpEnter))
+    {
+        if (searchResults.Count > 0)
+        {
+            FlyToStar(searchResults[Math.Clamp(searchHighlight, 0, searchResults.Count - 1)].Index);
+        }
+
+        searchOpen = false;
+    }
+
+    if (Raylib.IsKeyPressed(KeyboardKey.Escape))
+    {
+        searchOpen = false;
+    }
+}
+
+void UpdateSearchMouse(Vector2 mouse)
+{
+    if (!Raylib.IsMouseButtonReleased(MouseButton.Left) || pressMoved)
+    {
+        return;
+    }
+
+    var bounds = SearchPanel.Bounds(searchPanelX, searchPanelY, searchResults.Count);
+    if (SearchPanel.HitTest(mouse, searchPanelX, searchPanelY, searchResults.Count) is int row)
+    {
+        FlyToStar(searchResults[row].Index);
+        searchOpen = false;
+    }
+    else if (!Raylib.CheckCollisionPointRec(mouse, bounds))
+    {
+        searchOpen = false;
+    }
+}
 
 void FlyToStar(int index)
 {

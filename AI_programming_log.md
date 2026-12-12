@@ -823,8 +823,8 @@ the repository to be made public without leaking personal data.
 - The first version of the audit checklist treated the 50 pc catalogue cut as 50 light years and
   wrongly marked Aldebaran as absent. The unit conversion was checked against the data and corrected
   in the domain log.
-- The first CRN edit touched only the README and left `14806` in the demo script. A search across the
-  working tree and history found the stale value and fixed both.
+- The first CRN edit touched only the README and left the old value in the demo script. A search
+  across the working tree and history found the stale value and fixed both.
 - The first plan was to replace the author email in new commits only. That would have left the
   personal address in every earlier object, so the whole history was rewritten instead and the old
   refs force-pushed.

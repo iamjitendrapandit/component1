@@ -96,8 +96,6 @@ for macOS ARM64 — no separate native install is required.
 
 ## 4. Class structure
 
-*(Fill in once the classes exist. Keep it up to date — it is marked.)*
-
 ```
 StarChart.Models.Star
     One star from the HYG catalogue: id, proper name, HIP / Gliese / Henry Draper / Bayer /
@@ -260,6 +258,25 @@ are equatorial Cartesian parsecs with the Sun at the origin.
   - [x] Top-down local minimap with camera heading (`StarMap`, `Minimap`)
   - [x] Clean photo mode with timestamped F12 captures (`PhotoMode`)
   - [x] Two-star distance and angular-separation measurement (`StarMeasurement`)
+
+### Development workflow
+
+Each facility has its own branch and was merged into `main` through a GitHub pull request, with the
+merge commit subject required by the brief:
+
+| Facility | Branch | Pull request | Merge subject |
+|---|---|---|---|
+| Feature 1 | `feature1-create-star-chart` | [#2](https://github.com/iamjitendrapandit/component1/pull/2) | `Feature 1 Star Chart` |
+| Feature 2 | `feature2-visualising-star-chart` | [#3](https://github.com/iamjitendrapandit/component1/pull/3) | `Feature 2 3D Visualisation` |
+| Feature 3 | `feature3-3d_movement` | [#4](https://github.com/iamjitendrapandit/component1/pull/4) | `Feature 3 3D movement` |
+| Feature 4 | `feature4-additional-facilities` | [#5](https://github.com/iamjitendrapandit/component1/pull/5) | `Feature 4 Additional` |
+| Final audit | `assessment-readiness` | [#6](https://github.com/iamjitendrapandit/component1/pull/6) | Component 1 brief audit |
+
+Within Feature 2, the sub-facilities live on `feature2-navigation-polish`, `feature2-star-glow` and
+`feature2-star-details`; each was merged with its own merge commit. Feature 4's eight commits are
+the sub-facilities (`feat(search)`, `feat(filters)`, `feat(tour)`, `feat(minimap)`, `feat(photo)`,
+`feat(measure)` and two polish commits), and each has a matching entry in the AI programming log.
+`feature3-3d-movement` is kept as an alias of the required `feature3-3d_movement` spelling.
 
 ---
 

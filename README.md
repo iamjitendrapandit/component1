@@ -266,11 +266,11 @@ merge commit subject required by the brief:
 
 | Facility | Branch | Pull request | Merge subject |
 |---|---|---|---|
-| Feature 1 | `feature1-create-star-chart` | [#2](https://github.com/iamjitendrapandit/component1/pull/2) | `Feature 1 Star Chart` |
-| Feature 2 | `feature2-visualising-star-chart` | [#3](https://github.com/iamjitendrapandit/component1/pull/3) | `Feature 2 3D Visualisation` |
-| Feature 3 | `feature3-3d_movement` | [#4](https://github.com/iamjitendrapandit/component1/pull/4) | `Feature 3 3D movement` |
-| Feature 4 | `feature4-additional-facilities` | [#5](https://github.com/iamjitendrapandit/component1/pull/5) | `Feature 4 Additional` |
-| Final audit | `assessment-readiness` | [#6](https://github.com/iamjitendrapandit/component1/pull/6) | Component 1 brief audit |
+| Feature 1 | `feature1-create-star-chart` | [#1](https://github.com/iamjitendrapandit/component1/pull/1) | `Feature 1 Star Chart` |
+| Feature 2 | `feature2-visualising-star-chart` | [#2](https://github.com/iamjitendrapandit/component1/pull/2) | `Feature 2 3D Visualisation` |
+| Feature 3 | `feature3-3d_movement` | [#3](https://github.com/iamjitendrapandit/component1/pull/3) | `Feature 3 3D movement` |
+| Feature 4 | `feature4-additional-facilities` | [#4](https://github.com/iamjitendrapandit/component1/pull/4) | `Feature 4 Additional` |
+| Final audit | `assessment-readiness` | [#5](https://github.com/iamjitendrapandit/component1/pull/5) | Component 1 brief audit |
 
 Within Feature 2, the sub-facilities live on `feature2-navigation-polish`, `feature2-star-glow` and
 `feature2-star-details`; each was merged with its own merge commit. Feature 4's eight commits are

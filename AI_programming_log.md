@@ -223,3 +223,34 @@ HUD panel with counts and controls.
 passing, ~60 FPS with all 8,750 stars drawn.
 
 ---
+
+## Entry 008 — Navigation polish: smooth zoom, free movement, drag-pan
+
+**Date:** 2026-12-10
+**Branch:** feature2-navigation-polish
+**Goal:** Make zoom and movement feel like flying through space rather than stepping a still image.
+
+**Prompt:**
+> Upgrade the camera: zoom should glide to its target instead of jumping, W/S should fly along the
+> view direction (including pitch) rather than sliding along the ground plane, add right/middle-drag
+> panning, arrow-key panning, Z/X keyboard zoom and a Shift speed boost ×5.
+
+**Response (summary):** `OrbitCamera` gained `DesiredDistance` plus an exponential `Update(dt)`
+smoother, a 3D `Move(forward, right, up)` method, and `Program` mapped the new inputs.
+
+**Critique of the AI output:**
+- Its first smoothing attempt used a fixed lerp factor per frame, so the zoom speed depended on frame
+  rate — fast on a 120 Hz display, sluggish at 30 FPS. Replaced with `1 - exp(-k·dt)`, which is
+  frame-rate independent.
+- It moved the camera *position* rather than the target, so orbiting afterwards jumped back to the
+  old centre. Movement now shifts the target, and the camera follows on the next frame.
+- Its "fly forward" used the flattened forward vector, which means W never changes altitude — it feels
+  like walking on a floor. Now it uses the true `Forward`, so W follows where you look.
+- It zoomed on `IsKeyDown` without scaling by `dt`, so holding Z accelerated wildly on high-FPS
+  machines. Scaled by frame time.
+- It clamped `Distance` but not `DesiredDistance`, so the smoothed value could still drift outside the
+  limits. Both are clamped now.
+
+**Verification:** 5 new camera tests (smoothing converges, instant mode, fly/strafe/lift), 60/60 total.
+
+---

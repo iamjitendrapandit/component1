@@ -95,10 +95,14 @@ StarChart.Rendering.StarField
 
 | Input | Action |
 |---|---|
+| Mouse wheel, or Z / X | Smooth zoom in / out |
 | Mouse drag (left) | Orbit |
-| Mouse wheel | Zoom in / out |
-| W A S D | Pan |
+| Mouse drag (right or middle) | Pan the sky |
+| W / S | Fly forward / back along the view direction |
+| A / D | Strafe left / right |
 | Q / E | Move up / down |
+| Arrow keys | Pan |
+| Shift (hold) | Boost speed ×5 |
 | R | Reset view |
 | U | Show / hide stars without a proper name |
 | N | Show / hide labels |

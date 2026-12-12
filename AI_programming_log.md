@@ -27,3 +27,99 @@ Rules followed (from the brief):
 - N/A — infrastructure only.
 
 ---
+
+## Entry 002 — `Star` model and generated catalogue names
+
+**Date:** 2026-12-10
+**Branch:** feature1-create-star-chart
+**Goal:** Represent one star from the HYG catalogue and generate a display name for the 8,528 stars
+that have no proper name.
+
+**Prompt:**
+> Design a C# `Star` class for the HYG v4.1 extract. Fields: id, proper name, HIP, Gliese, Bayer,
+> Flamsteed, constellation, spectral type, distance in parsecs, apparent magnitude, B−V colour index,
+> RA/Dec and Cartesian x/y/z in parsecs. Stars without a proper name must get a generated catalogue
+> designation, preferring Bayer + constellation, then Flamsteed + constellation, then HIP, then
+> Gliese, then the HYG id. Include a light-year conversion.
+
+**Response (summary):** a sealed class with `init` properties, a `DisplayName` property that branches
+on `HasProperName`, a hard-coded Greek-letter dictionary, and `DistanceLightYears` using
+1 pc = 3.26156 ly.
+
+**Critique of the AI output:**
+- It emitted raw catalogue codes (`"Alp-2 Cen"`), which are unreadable on a star chart. Replaced with
+  Greek letters and superscript component numbers (`α² Cen`).
+- It concatenated Bayer with constellation even when the constellation was empty, producing `"Alp "`.
+  Fixed so Bayer is only used when a constellation exists.
+- It used `float` for coordinates and distance. The HYG x/y/z values are parsecs with 6+ decimal
+  places and float visibly loses precision across a 50 pc sphere, so everything was changed to `double`.
+- It tested names with `string.IsNullOrEmpty`, which treats `"   "` as a real name. Changed to
+  `IsNullOrWhiteSpace`, because whitespace-only proper names exist in the raw catalogue.
+
+**Verification:** 10 unit tests in `StarTests.cs` cover each branch of the naming priority and the
+light-year conversion.
+
+---
+
+## Entry 003 — `StarCollection`: CSV loading, lookup and filtering
+
+**Date:** 2026-12-10
+**Branch:** feature1-create-star-chart
+**Goal:** Read the star data file into a collection and expose lookup/filter helpers.
+
+**Prompt:**
+> Write a `StarCollection` class in C# that loads the star CSV, maps columns by header name rather
+> than position, exposes the stars, a count, lookup by name, the nearest star to a 3D point, filters
+> for stars with/without proper names, and a distance filter in light years. Fail with a clear message
+> when the file is missing or a row is malformed.
+
+**Response (summary):** a class with a private `List<Star>` and a name dictionary, a static `Load`
+that opens a file and a static `FromCsv` that reads the header into a column map, then builds each
+star; filters implemented with LINQ.
+
+**Critique of the AI output:**
+- The first version used `line.Split(',')`. That breaks as soon as a name contains a comma. I replaced
+  it with a quote-aware splitter that handles `"..."` fields and doubled `""` escapes.
+- It used `double.Parse(text)` with no culture. That silently depends on the machine locale and fails
+  on machines where the decimal separator is a comma. Changed to `InvariantCulture`.
+- Its error messages had no line numbers, which makes a bad row in a 8,750-row file impossible to find.
+  Added the line number and column name to every parse error.
+- It built the name lookup with a case-sensitive dictionary, so `"sirius"` would miss. Switched to
+  `StringComparer.OrdinalIgnoreCase`.
+- `Count` re-read the file every time it was called. Replaced with a simple field, since the data is
+  loaded once.
+
+**Verification:** 12 unit tests cover parsing, quoted fields, escaped quotes, filtering, lookup,
+nearest-neighbour, distance filtering and both error cases; `StarDataFileTests` loads the real
+8,750-star file and asserts the brief's "at least 2,000 stars" requirement.
+
+---
+
+## Entry 004 — Wiring the catalogue into the application
+
+**Date:** 2026-12-10
+**Branch:** feature1-create-star-chart
+**Goal:** Prove Feature 1 at runtime: load the real file when the app starts and show the loaded
+counts in the window.
+
+**Prompt:**
+> Update the Program entry point to load `data/stars.csv`, print how many stars and how many named
+> stars were loaded and the closest star to Sol, and display the same summary in the Raylib window.
+> Make sure the data file is found no matter which directory the app is launched from.
+
+**Response (summary):** top-level statements that call `StarCollection.Load`,
+`Path.Combine(AppContext.BaseDirectory, "data", "stars.csv")`, Raylib draw calls for the summary,
+plus a `<Content>` item in the `.csproj` to copy the CSV next to the executable.
+
+**Critique of the AI output:**
+- It hard-coded the relative path `"data/stars.csv"`, which only works when the app is launched from
+  the repository root. Running from `bin/Debug/net11.0` threw `FileNotFoundException`. Fixed by
+  copying the CSV to the output directory and resolving it from `AppContext.BaseDirectory`.
+- It read `data/stars.csv` three times (once per summary line). Changed to load once into a variable.
+- Its "nearest star" line returned Sol itself, because Sol sits at the origin. Excluded zero-distance
+  stars so the line shows the nearest real neighbour, Proxima Centauri.
+
+**Verification:** `dotnet build` clean, `dotnet test` 26/26 passing, app run shows
+`Loaded 8750 stars (222 with proper names)` and `Closest star: Proxima Centauri at 4.23 ly`.
+
+---

@@ -33,10 +33,31 @@ I used **[AI tool + version]** because ...
 
 *(Required by the brief — exact steps someone else would follow to reproduce your environment.)*
 
-1. Install the .NET SDK (version X).
+Built and tested on **macOS (Apple Silicon)**.
+
+1. Install the **.NET 11 SDK**:
+   ```bash
+   brew install dotnet
+   export DOTNET_ROOT="/opt/homebrew/opt/dotnet/libexec"
+   export PATH="/opt/homebrew/opt/dotnet/bin:$PATH"
+   ```
 2. Clone this repository.
-3. `dotnet restore`
-4. `dotnet run --project src/StarChart`
+3. Restore and build:
+   ```bash
+   dotnet restore
+   dotnet build
+   ```
+4. Run the app:
+   ```bash
+   dotnet run --project src/StarChart
+   ```
+5. Run the tests:
+   ```bash
+   dotnet test
+   ```
+
+Rendering uses **Raylib-cs 8.1.0** (NuGet), which ships its own native `libraylib`
+for macOS ARM64 — no separate native install is required.
 
 ---
 
@@ -45,8 +66,17 @@ I used **[AI tool + version]** because ...
 *(Fill in once the classes exist. Keep it up to date — it is marked.)*
 
 ```
-Star            – one star: name, catalogue id, RA/Dec, distance, magnitude, spectral class
-StarCollection  – loads and holds the star catalogue, lookup/filter helpers
+StarChart.Models.Star
+    One star from the HYG catalogue: id, proper name, HIP / Gliese / Bayer / Flamsteed
+    designations, constellation, spectral type, distance (parsecs + light years),
+    magnitude, colour index, RA/Dec, and Cartesian x/y/z in parsecs.
+    DisplayName returns the proper name, or a generated catalogue designation
+    (Bayer → Flamsteed → HIP → Gliese → HYG id).
+
+StarChart.Models.StarCollection
+    Owns the loaded stars. Load(path) / FromCsv(reader) parse the catalogue using a
+    header-driven, quote-aware CSV parser. Provides Count, FindByName, NearestTo,
+    WithProperName / WithoutProperName and WithinLightYears.
 ```
 
 ---

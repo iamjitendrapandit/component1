@@ -77,18 +77,46 @@ StarChart.Models.StarCollection
     Owns the loaded stars. Load(path) / FromCsv(reader) parse the catalogue using a
     header-driven, quote-aware CSV parser. Provides Count, FindByName, NearestTo,
     WithProperName / WithoutProperName and WithinLightYears.
+
+StarChart.Rendering.SpectralColours
+    Maps a spectral type (O B A F G K M, plus white dwarfs / carbon / brown dwarfs)
+    to the colour a star is drawn in, falling back to the B−V colour index.
+
+StarChart.Rendering.OrbitCamera
+    Turntable camera: orbit with the mouse, zoom with the wheel, pan with WASD,
+    lift with Q/E. Pure maths, so it is unit tested without a window.
+
+StarChart.Rendering.StarField
+    Precomputes each star's 3D position, colour and draw size, draws the point cloud
+    (optionally filtering unnamed stars) and projects non-overlapping labels.
 ```
+
+## 5. Controls
+
+| Input | Action |
+|---|---|
+| Mouse drag (left) | Orbit |
+| Mouse wheel | Zoom in / out |
+| W A S D | Pan |
+| Q / E | Move up / down |
+| R | Reset view |
+| U | Show / hide stars without a proper name |
+| N | Show / hide labels |
+| G | Show / hide grid |
+| ESC | Quit |
 
 ---
 
 ## 5. Features
 
-- [ ] Feature 1 — Star chart data model (`Star`, `StarCollection`, catalogue names)
-- [ ] Feature 2 — 3D visualisation (points, names, spectral colours, filter, zoom/pan)
+- [x] Feature 1 — Star chart data model (`Star`, `StarCollection`, catalogue names)
+- [x] Feature 2 — 3D visualisation (points, names, spectral colours, filter, zoom/pan)
 - [ ] Feature 3 — 3D movement (fly-in animation, dust, star list, distance/bearing/path)
 - [ ] Feature 4 — Additional facilities
 
 ---
+
+![Feature 2 preview](docs/preview-feature2.png)
 
 ## 6. AI usage declaration
 

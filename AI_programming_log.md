@@ -123,3 +123,103 @@ plus a `<Content>` item in the `.csproj` to copy the CSV next to the executable.
 `Loaded 8750 stars (222 with proper names)` and `Closest star: Proxima Centauri at 4.23 ly`.
 
 ---
+
+## Entry 005 — Spectral-class colours
+
+**Date:** 2026-12-10
+**Branch:** feature2-visualising-star-chart
+**Goal:** Colour each star by spectral class (the brief requires stars to be "rendered in spectral
+class colour").
+
+**Prompt:**
+> Write a `SpectralColours` class that maps a spectral type string (e.g. "G2V", "M5Ve", "sdM4",
+> "DA2") to an RGB colour, following the O B A F G K M sequence. If the spectral type is missing,
+> interpolate from the B−V colour index instead. Handle white dwarfs, carbon stars and brown dwarfs.
+
+**Response (summary):** a static class with one colour per class, a `FromSpectralType` entry point
+and a `FromColourIndex` linear interpolation over a table of anchors.
+
+**Critique of the AI output:**
+- The first version took `spectralType[0]`. That breaks on real HYG data: `"sdM4"` becomes `s`, and the
+  star is drawn grey instead of red. Replaced with "first uppercase letter", which also handles
+  luminosity prefixes like `d`, `g` and `c`.
+- Its colour-index interpolation used only two anchors (blue and red), so every mid-range star came
+  out muddy purple. Replaced with seven anchors matching the real B−V sequence.
+- It did not handle missing B−V values (`ci` is empty for several hundred stars), which produced
+  NaN-driven colours. Added an explicit unknown colour fallback.
+- `new Color(byte, byte, byte, 255)` did not compile — raylib-cs has both `(byte,…)` and `(int,…)`
+  overloads, so the literal `255` made the call ambiguous. Fixed with an explicit `(byte)255` cast.
+
+**Verification:** 10 unit tests including "the sequence gets monotonically redder" and the `sdM4`
+prefix case.
+
+---
+
+## Entry 006 — Orbit / zoom / pan camera
+
+**Date:** 2026-12-10
+**Branch:** feature2-visualising-star-chart
+**Goal:** Mouse and keyboard navigation: orbit, zoom in/out, pan and scan (required by Feature 2).
+
+**Prompt:**
+> Write an `OrbitCamera` class for raylib-cs that orbits a target with mouse drag, zooms with the
+> wheel, pans with WASD, moves vertically with Q/E, and can reset. Keep the maths pure so it can be
+> unit tested without opening a window. Provide a `Camera3D` for drawing.
+
+**Response (summary):** a class storing target, yaw, pitch and distance, with `Position` derived
+from spherical coordinates and a `Camera` property returning a raylib `Camera3D`.
+
+**Critique of the AI output:**
+- The first version stored the camera position directly and rotated it with Euler angles. At pitch
+  ±90° the up vector became parallel to the view direction and the view flipped. Replaced with
+  spherical coordinates and a hard pitch clamp at ±89°.
+- Its `Zoom` added a fixed float to the distance. That feels paralysed when zoomed out and explosive
+  when zoomed in. Replaced with multiplicative zoom (`distance *= exp(-amount * 0.15)`), which feels
+  identical at every scale.
+- Its `Pan` moved along world X/Z. When the camera is rotated, "W" then slides sideways instead of
+  forwards. Replaced with the camera's own flattened forward/right vectors.
+- It did not clamp the distance, so scrolling could push the camera inside a star or to infinity.
+  Added `MinDistance`/`MaxDistance` clamps.
+
+**Verification:** 11 unit tests covering radius preservation, pitch clamping, both zoom limits, pan,
+reset and the forward vector.
+
+---
+
+## Entry 007 — 3D rendering, labels, filters and HUD
+
+**Date:** 2026-12-10
+**Branch:** feature2-visualising-star-chart
+**Goal:** Draw the star field in 3D, label it, filter unnamed stars, and wire the controls together.
+
+**Prompt:**
+> Write a `StarField` renderer for raylib-cs that precomputes positions, colours and sizes, draws
+> every star as a small cube scaled by apparent magnitude, draws the Sun at the origin, projects
+> labels for named stars without overlapping, and supports hiding stars that have no proper name.
+> Then update `Program` so mouse drag orbits, the wheel zooms, WASD pans, U toggles unnamed stars,
+> N toggles labels, G toggles the grid and R resets.
+
+**Response (summary):** precomputed arrays, `Draw` using `BeginMode3D` + `DrawCube`, a
+`SelectLabels` method that projects with a view-projection matrix and skips overlapping boxes, and a
+HUD panel with counts and controls.
+
+**Critique of the AI output:**
+- Its first version used `DrawPoint3D`, which renders a single pixel per star. On a 1440×900 window
+  the result was almost invisible. Replaced with magnitude-scaled cubes (0.12–0.67 pc), which stay
+  visible from 70 pc away and grow naturally as you zoom in.
+- It labelled every named star by calling `GetWorldToScreen` and drawing immediately. Points behind
+  the camera produced labels mirrored across the screen, and the dense core became an unreadable
+  wall of text. Replaced with an explicit view-projection matrix (skip when W ≤ 0) plus a rectangle
+  collision check before drawing each label.
+- It labelled only proper names, so the 8,528 generated catalogue names were invisible. Added the
+  distance in light years to generated labels so they carry information when they do appear.
+- Its size formula was linear in magnitude. Real magnitudes span −1.5 to +11, so the linear version
+  drew everything as the same dot. Squaring the normalised brightness gives the familiar
+  "few bright, many faint" look.
+- It read `field.StarCount` inside the draw loop; moved all counts to the HUD so they update once per
+  frame.
+
+**Verification:** screenshot `docs/preview-feature2.png` (taken from the running app), 55/55 tests
+passing, ~60 FPS with all 8,750 stars drawn.
+
+---

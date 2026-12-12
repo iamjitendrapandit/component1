@@ -1,6 +1,7 @@
 using System.Numerics;
 using Raylib_cs;
 using StarChart.Models;
+using StarChart.Navigation;
 using StarChart.Rendering;
 
 namespace StarChart.Tests;
@@ -227,6 +228,60 @@ public class StarFieldTests
         var picked = field.Pick(camera, new Vector2(720, 450), 1440, 900, includeUnnamed: true);
 
         Assert.Equal(0, picked);
+    }
+
+    /// <summary>The display filter reduces the visible count.</summary>
+    [Fact]
+    public void VisibleCount_AppliesDisplayFilter()
+    {
+        var field = Field();
+
+        Assert.Equal(1, field.VisibleCount(includeUnnamed: true, new StarFilter { SpectralClass = 'M' }));
+        Assert.Equal(0, field.VisibleCount(includeUnnamed: true, new StarFilter { SpectralClass = 'O' }));
+        Assert.Equal(2, field.VisibleCount(includeUnnamed: true, new StarFilter { MaxMagnitude = 5 }));
+    }
+
+    /// <summary>Stars that fail the filter cannot be picked, even under the cursor.</summary>
+    [Fact]
+    public void Pick_RespectsDisplayFilter()
+    {
+        var field = Field();
+        var camera = new Camera3D
+        {
+            Position = new Vector3(0, 0, 12),
+            Target = Vector3.Zero,
+            Up = Vector3.UnitY,
+            FovY = 60,
+        };
+
+        var picked = field.Pick(
+            camera,
+            new Vector2(720, 450),
+            1440,
+            900,
+            includeUnnamed: true,
+            filter: new StarFilter { SpectralClass = 'M' });
+
+        Assert.Null(picked);
+    }
+
+    /// <summary>Labels respect the display filter as well as the unnamed toggle.</summary>
+    [Fact]
+    public void SelectLabels_RespectsDisplayFilter()
+    {
+        var field = Field();
+        var camera = new Camera3D
+        {
+            Position = new Vector3(0, 0, 30),
+            Target = Vector3.Zero,
+            Up = Vector3.UnitY,
+            FovY = 60,
+        };
+
+        var labels = field.SelectLabels(
+            camera, 1440, 900, includeUnnamed: true, filter: new StarFilter { SpectralClass = 'M' });
+
+        Assert.DoesNotContain(labels, l => l.Index == 0);
     }
 
     /// <summary>Picking returns nothing when the cursor is far from every star.</summary>

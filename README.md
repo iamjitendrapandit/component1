@@ -14,25 +14,49 @@ Advanced Software Engineering (ASE) — Leeds Beckett University
 
 ## 1. What this project is
 
-*(Fill in once the software is built — a complete description of what it does.)*
+A 3D star chart and space simulation that loads 8,750 real stars within 163 light years (50 pc) of
+the Sun from the HYG catalogue, renders each one as a glowing sprite in its spectral-class colour,
+and lets you fly through the sky with the mouse and keyboard. The app opens with an animated
+fly-in from deep space, streams dust past the camera while you move, and keeps a clickable list of
+the seven nearest stars with distance, bearing and path readouts. Clicking a star (or a list row)
+flies the camera to it and re-centres the list on its neighbourhood. Hovering or clicking a star
+also opens a details panel with its real astronomical designations (proper name, Bayer, Flamsteed,
+HIP, HD, Gliese), position, brightness, distance, constellation, and — for well-known stars —
+curated facts such as age and who discovered it.
 
-A 3D star chart and space simulation that loads 8,750 real stars within 163 light years from the
-HYG catalogue, renders each one as a glowing sprite in its spectral-class colour, and lets you
-fly through the sky with the mouse and keyboard. The app opens with an animated fly-in from deep
-space, streams dust past the camera while you move, and keeps a clickable list of the seven
-nearest stars with distance, bearing and path readouts. Clicking a star (or a list row) flies the
-camera to it and re-centres the list on its neighbourhood. Hovering or clicking a star also opens
-a details panel with its real astronomical designations (proper name, Bayer, Flamsteed, HIP, HD,
-Gliese), position, brightness, distance, constellation, and — for well-known stars — curated facts
-such as age and who discovered it.
+Around that core, Feature 4 adds five facilities:
+
+- **Live search** (`/` or `Ctrl+F`) across names, Bayer/Flamsteed/variable designations, HIP/HD/
+  Gliese numbers and constellations, with ranked results and Enter-to-fly.
+- **Display filters** (`F`) by spectral class, distance, faintest magnitude and named-only stars,
+  with a live visible count.
+- **Guided tour** (`T`): a cinematic thirteen-stop journey through the local neighbourhood with
+  captions, letterboxing and next/previous control.
+- **Local minimap** (`M`): a top-down map of the nearest 25 light years, showing the focus, nearby
+  stars and the camera's position and heading.
+- **Photo mode** (`P`, F12 to save) for clean captures, plus a **two-star measurement** tool (`C`)
+  that reports true separation in light years and angular separation as seen from the Sun.
 
 ---
 
 ## 2. Choice of AI system and why
 
-*(Required by the brief — replace this paragraph with your own reasoning.)*
+I used **OpenCode** (an agentic coding harness) running the **DeepSeek V4.1 Flash Free** model.
 
-I used **[AI tool + version]** because ...
+- **It works directly on the repository.** OpenCode can read and edit files, run `dotnet build`
+  and `dotnet test`, inspect screenshots and drive git. That let me work feature-by-feature —
+  prompt, review the diff, run the tests, capture a preview, commit — instead of copying code out
+  of a chat window by hand.
+- **The free model was good enough for a project of this size**, and using it left a clear audit
+  trail for the assessment: each prompt, response, critique and verification step is recorded in
+  `AI_programming_log.md`.
+- **I kept control of design and correctness.** Every AI output was reviewed, and several were
+  rejected or rewritten. The logs record the specific failures found (for example, tours that
+  wrapped instead of ending, minimaps that mixed parsecs with light years, and measurement maths
+  that ignored the vertical axis). The AI was treated as a fast junior developer, not an oracle.
+- **Domain questions went to a separate log.** Astronomy choices — catalogue, coordinate
+  conversions, spectral colours, magnitudes, bearing/path definitions, facts — are recorded in
+  `AI_domainExpert_log.md` so programming and domain research can be marked separately.
 
 ---
 
@@ -109,6 +133,51 @@ StarChart.Navigation.FlightMath
 StarChart.Rendering.LocalStarPanel
     Clickable local-star list with row hit-testing, hover and active highlights.
 
+StarChart.Navigation.StarSearch
+    Free-text catalogue search across proper names, Greek/Bayer designations, Flamsteed and
+    variable designations, HIP / HD / Gliese numbers and constellations. Ranks by field weight,
+    match type and brightness; strips accents and accepts both "alpha cma" and "α CMa".
+
+StarChart.Rendering.SearchPanel
+    Command-palette search overlay: dimmed backdrop, query box, highlighted result rows with
+    spectral type / distance / constellation, mouse and keyboard hit-testing.
+
+StarChart.Navigation.StarFilter
+    Immutable display filter: spectral class, maximum distance, faintest magnitude and a
+    named-only toggle. Matches stars, counts a collection, and extracts the class letter from
+    spectral types with lower-case prefixes.
+
+StarChart.Rendering.FilterPanel
+    Right-hand filter panel with spectral chips, distance / brightness steppers, a named-only
+    toggle and a live visible count. Click hit-testing returns a typed action.
+
+StarChart.Navigation.StarTour
+    A curated thirteen-stop tour of local stars. Resolves proper names to catalogue indexes,
+    skips stars missing from a smaller catalogue, and tracks the current stop with clamped
+    Next / Previous / Reset navigation.
+
+StarChart.Rendering.TourOverlay
+    Cinematic letterbox, stop number, star name, caption, progress bar and keyboard hints.
+
+StarChart.Navigation.StarMap
+    Pure top-down projection helpers: light-year conversion, map scale, horizontal distance,
+    camera heading and circular clamping, all unit tested.
+
+StarChart.Rendering.Minimap
+    Top-down local map within 25 ly of the focus: spectral-coloured star dots, focus ring, camera
+    position and viewing wedge, target ring and live star count.
+
+StarChart.Rendering.PhotoMode
+    Creates filesystem-safe timestamped screenshot names and the save confirmation, unit tested
+    without opening a window.
+
+StarChart.Navigation.StarMeasurement
+    Straight-line distance in light years and angular separation from the Sun for any two stars,
+    with safe handling of the Sun's zero position and invalid pairs.
+
+StarChart.Rendering.MeasurementPanel
+    Bottom-centre panel that walks through point A, point B, then shows distance and angle.
+
 StarChart.Models.StarDescription
     Builds a plain-English sentence for any star from its spectral and luminosity class,
     e.g. "An orange giant in Scorpius, 63.7 ly from the Sun."
@@ -157,12 +226,22 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 | Click a star | Fly to it and pin its details |
 | Click a list row, or keys 1–7 | Fly to that local star |
 | Click again, or ESC | Unpin |
+| / or Ctrl+F | Search stars by name or catalogue ID |
+| F | Show / hide the filter panel |
+| [ / ] | Filter distance down / up (10, 25, 50, 100, 163 ly, all) |
+| , / . | Filter brightness down / up (mag 2, 4, 6, 8, 10, 12, all) |
+| T | Start / end the guided tour |
+| Space / Backspace | Next / previous tour stop |
+| M | Show / hide the local minimap |
+| P | Photo mode (hide every panel) |
+| F12 | In photo mode, save `photo-YYYYMMDD-HHMMSS.png` |
+| C | Toggle the two-star measurement tool |
 | Launch | Opening fly-in from 340 pc to the Sun |
 | R | Reset view |
 | U | Show / hide stars without a proper name |
 | N | Show / hide labels |
 | G | Show / hide grid |
-| ESC | Quit |
+| ESC | Close search, end tour, unpin, then quit |
 
 ---
 
@@ -172,9 +251,17 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 - [x] Feature 2 — 3D visualisation (glowing stars, spectral colours, labels, filter, zoom/pan)
 - [x] Star details — hover/click panel with real designations, generated description, curated facts
 - [x] Feature 3 — 3D movement (fly-in animation, dust, clickable star list, distance/bearing/path)
-- [ ] Feature 4 — Additional facilities
+- [x] Feature 4 — Additional facilities
+  - [x] Live catalogue search and go-to (`StarSearch`, `SearchPanel`)
+  - [x] Spectral / distance / brightness / named-only filters (`StarFilter`, `FilterPanel`)
+  - [x] Cinematic guided tour with thirteen local stars (`StarTour`, `TourOverlay`)
+  - [x] Top-down local minimap with camera heading (`StarMap`, `Minimap`)
+  - [x] Clean photo mode with timestamped F12 captures (`PhotoMode`)
+  - [x] Two-star distance and angular-separation measurement (`StarMeasurement`)
 
 ---
+
+![Feature 4 overview: chart, local star list and minimap](docs/preview-feature4.png)
 
 ![Feature 2 preview](docs/preview-feature2.png)
 
@@ -185,6 +272,18 @@ are equatorial Cartesian parsecs with the Sun at the origin.
 ![Flying to Sirius](docs/preview-flyto.png)
 
 ![Arrived at Sirius](docs/preview-arrived.png)
+
+![Live search](docs/preview-search.png)
+
+![Filter panel](docs/preview-filters.png)
+
+![Guided tour at Sirius](docs/preview-tour.png)
+
+![Local minimap](docs/preview-minimap.png)
+
+![Photo mode](docs/preview-photo.png)
+
+![Measuring Sirius to Vega](docs/preview-measure.png)
 
 ## 7. Development aids
 
@@ -199,6 +298,10 @@ These environment variables are used for reproducible screenshots and demos:
 | `STAR_CHART_PIN=<star>` | Pin a star's details at launch |
 | `STAR_CHART_ZOOM=<pc>` | Start at a given zoom distance |
 | `STAR_CHART_NO_INTRO` | Skip the opening fly-in |
+| `STAR_CHART_TOUR=1` | Start the guided tour |
+| `STAR_CHART_TOUR_STOP=n` | Jump to tour stop n (0-based) |
+| `STAR_CHART_PHOTO=1` | Launch in photo mode |
+| `STAR_CHART_MEASURE=A,B` | Open with a prepared two-star measurement |
 
 ## 8. AI usage declaration
 

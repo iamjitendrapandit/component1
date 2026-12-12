@@ -518,3 +518,261 @@ hit-testing, and Program wiring for clicks, number keys, landing and readouts.
 dust) and `docs/preview-arrived.png` (list re-centred on Sirius) all captured from the running app.
 
 ---
+
+## Entry 016 — Feature 4: live catalogue search and go-to
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** Feature 4 is open-ended ("think big"), so the first extension is a command-palette search
+that can find a star by any name or catalogue number and fly to it.
+
+**Prompt:**
+> Add a search overlay opened with "/" (and Ctrl+F). It should accept a proper name, a Greek/Bayer
+> designation such as "alpha cma", a Hipparcos / HD / Gliese number, a Flamsteed or variable
+> designation, or a constellation. Show the best eight matches with spectral type, distance and
+> constellation, let me choose with Up/Down or the mouse, and press Enter to fly there. Rank exact
+> names first and strip accents. Keep the search logic in a pure class with tests.
+
+**Response (summary):** `StarSearch.Search` scores candidate strings from each catalogue field,
+`SearchPanel` draws and hit-tests the overlay, and Program adds query capture, ranking state,
+keyboard/mouse selection and a dev-aid `STAR_CHART_SEARCH` variable for screenshots.
+
+**Critique of the AI output:**
+- Its first ranking treated every field equally, so searching "Cen" returned dozens of unrelated
+  stars whose Bayer name merely contained the letters. Fields now carry weights (names 0,
+  catalogue IDs 20, constellation 60) and exact/prefix/word/interior matches add 0–3.
+- It only searched `DisplayName`, which hides the Bayer designation once a star has a proper name.
+  "α CMa" found nothing because Sirius displays as "Sirius". Bayer search text now includes both
+  the spelled-out and glyph forms, so "alpha cma" and "α CMa" both work.
+- It intended to ignore constellations for one- and two-letter queries, but `"CM"` still matched
+  "α CMa" through the display name. That is correct behaviour for a name search, so the test now
+  checks a catalogue-only star in Cen instead; a wrong test expectation was caught rather than
+  coding the search around it.
+- Its text capture accepted any character returned by `GetCharPressed`, including control codes,
+  and had no length limit. Printable ASCII only, capped at 48 characters.
+- It expected Escape to close the overlay, but Raylib's default exit key closes the whole window
+  first. The app now calls `SetExitKey(Null)` and handles Escape explicitly: close search →
+  end tour (later) → unpin → quit.
+- Its click handler reused loop-local state that a top-level local function cannot capture. The
+  mouse position is now passed into `UpdateSearchMouse`, and press/drag tracking moved outside the
+  normal-input branch so clicks in search mode use the same drag threshold.
+- It drew the overlay before the details panel, leaving the details panel on top of the search box.
+  The overlay is now drawn last.
+
+**Verification:** 12 search tests (proper names, fragments, Bayer words and glyphs, HIP/HD/Gliese,
+Flamsteed/variable, constellations, accents, ranking, limits, empty results, tie-breaks, detail
+text). 179/179 total. Screenshot `docs/preview-search.png` shows "sirius" returning Sirius with
+A0m, 8.6 ly and CMa.
+
+---
+
+## Entry 017 — Feature 4: spectral, distance and brightness filters
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** Let the user narrow 8,750 stars down by spectral class, distance, brightness and whether
+the star has a proper name, with a panel and keyboard shortcuts.
+
+**Prompt:**
+> Add an immutable `StarFilter` with spectral class, maximum distance in light years, faintest
+> magnitude and named-only criteria. Make the star field draw, label and pick only matching stars,
+> and show the count in the HUD. Add a right-hand filter panel with O/B/A/F/G/K/M chips, +/- steps
+> for distance and brightness, a named-only checkbox, and keys [ ] , . to change distance and
+> brightness. Keep the matching logic pure and unit tested.
+
+**Response (summary):** a record-style `StarFilter` with `Matches`, `Count`, `IsEmpty` and
+`ClassOf`; optional `StarFilter` parameters on `StarField.Draw`, `SelectLabels`, `Pick` and
+`VisibleCount`; a `FilterPanel` returning typed `FilterAction`s; and Program state plus preset
+stepping.
+
+**Critique of the AI output:**
+- Its `ClassOf` scanned for the first letter in "OBAFGKM", which turned the white-dwarf type "DA2"
+  into an A-type star. The first uppercase letter is the class, which keeps D for white dwarfs and
+  still skips the lower-case "sd" prefix in "sdM4".
+- Its first integration filtered only `Draw`, so hidden stars were still labelled, could be picked
+  through the HUD, and were included in the visible count. One `Passes` helper now guards drawing,
+  labels, picking and counting.
+- Its panel clicks also fell through to the star-picking code, selecting a star behind the panel.
+  Both the local list and the filter panel are now hit-tested first and suppress sky picking.
+- Its distance stepper used `Math.Abs(infinity - infinity)`, which is NaN, so the "All" preset never
+  matched itself. Infinity is now compared explicitly, and the stepper clamps at both ends.
+- It called the magnitude control "brightness" but stepped in the opposite intuitive direction:
+  a larger magnitude is a fainter star. The UI now says "BRIGHTNESS" with the magnitude value and
+  documents that `,` shows fewer/fainter stars and `.` shows more.
+- Its named-only count test expected one star but the sample included Sol, which is named. The
+  expectation was corrected rather than changing the filter to special-case the Sun.
+- It drew the panel before the search overlay but after the local list, so a search result could
+  be hidden behind it. Both are now drawn last, search after filters.
+
+**Verification:** 20 filter tests (class extraction, each criterion, AND-combination, empty filter,
+counting) plus three star-field integration tests (visible count, picking, labels). 199/199 total.
+Screenshot `docs/preview-filters.png` shows the G-class filter with 1,935 of 8,750 stars visible.
+
+---
+
+## Entry 018 — Feature 4: cinematic guided tour
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** Turn the chart into a guided experience: a curated sequence of local stars, each with a
+caption, flown to automatically with cinematic letterboxing and manual next/previous control.
+
+**Prompt:**
+> Add a `StarTour` with around a dozen curated local stars and captions. Resolve stops by proper
+> name, skip any missing stars, and provide Next / Previous / Reset with clamped navigation. In the
+> app, start it with T, fly to each stop at a close viewing distance, auto-advance after a few
+> seconds, and draw letterbox bars, the stop number, star name, caption and progress. Space and
+> Backspace move between stops; Esc or T ends the tour. Keep tour state testable without a window.
+
+**Response (summary):** `StarTour` resolves a static definition list against proper names,
+`TourOverlay` draws the cinematic chrome, and Program adds tour state, auto-advance timing,
+start/stop/advance helpers and a `STAR_CHART_TOUR` dev aid for screenshots.
+
+**Critique of the AI output:**
+- Its first tour stored catalogue positions directly, so a smaller test catalogue produced stops
+  with an index of -1 and `Current` threw. Stops are now resolved by name at construction and any
+  missing star is skipped.
+- Its `Next`/`Previous` wrapped around with modulo, so pressing Space at the last stop jumped back to
+  Sol and the tour never ended. Navigation now clamps and returns a bool; Space at the last stop
+  closes the tour.
+- It auto-advanced on a frame counter (540 frames), which made the pacing depend on frame rate.
+  The timer now accumulates `GetFrameTime()` and advances after nine seconds.
+- It left the full HUD, star list, filter panel and hover tooltip visible underneath the letterbox,
+  which looked like a cockpit dashboard with bars bolted on. All normal UI is hidden while a tour
+  is active; only the chart and the tour overlay draw.
+- It set `selected` when starting each stop, so the details panel popped open on every arrival and
+  covered the caption. The landing code now pins the destination only when no tour is running.
+- It let manual camera input fight the tour's auto-flight, with the auto-advance then dragging the
+  camera away mid-drag. Any manual input now cancels the flight and ends the tour.
+- It opened the search overlay on top of an active tour. Opening search now ends the tour, and the
+  Escape chain is ordered search → tour → unpin → quit.
+
+**Verification:** 10 tour tests (full resolution, curated order with reversed input, missing stars,
+empty tour, Next/Previous clamping, Reset, indexes/distances, uniqueness, caption length).
+209/209 total. Screenshot `docs/preview-tour.png` shows stop 4 of 13 at Sirius with the letterbox,
+caption and progress bar.
+
+---
+
+## Entry 019 — Feature 4: top-down local minimap
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** Give the user spatial awareness while flying: a top-down map of the local neighbourhood
+showing nearby stars, the focus, the camera's position and where the camera is pointing.
+
+**Prompt:**
+> Add a circular minimap in the bottom-right corner. Show stars within 25 light years of the current
+> focus as spectral-coloured dots, a focus ring at the centre, a marker for the camera (clamped to
+> the rim when it flies outside), and a wedge showing the camera heading. Respect the current
+> filter and unnamed toggle, show the star count, and keep the projection maths in a pure tested
+> class.
+
+**Response (summary):** `StarMap` holds the light-year projection, scale, heading and clamping
+helpers; `Minimap` draws the circle, grid rings, stars, focus, camera wedge and target ring; Program
+adds a toggle and suppresses star picking through the map.
+
+**Critique of the AI output:**
+- Its first map projected all 8,750 stars and drew every one, turning the centre into a white blob.
+  Stars outside the 25 ly radius are now culled before drawing, and dot size/alpha follow brightness.
+- It mixed parsecs and light years: positions were multiplied by a raw scale but the label promised
+  light years, so everything was 3.26 times too close to the centre. Projection now converts with
+  `Star.LightYearsPerParsec`, and the unit test checks the exact factor.
+- Its camera marker used the unclamped relative position, so panning away left the camera triangle
+  floating outside the circle. `ClampToCircle` now keeps it on the rim while preserving direction.
+- Its heading wedge used an unnormalised `(forward.X, forward.Z)`, so the triangle grew and shrank
+  with camera pitch. Heading is normalised, with an explicit fallback for a zero vector.
+- It ignored the display filter and the unnamed toggle, so the map disagreed with the chart. Both
+  are now respected.
+- It let clicks pass through the minimap and pick stars behind it. The map is now part of the panel
+  hit-test guard.
+- It drew the map before the details panel, so a tooltip could cover it. The map draws with the
+  other panels after the star field.
+
+**Verification:** 10 projection tests (focus origin, axes, light-year factor, scale, horizontal
+distance, heading normalisation and fallback, circle clamping). 219/219 total. Screenshot
+`docs/preview-minimap.png` shows the map with the Sun at the centre and the camera wedge at the rim.
+
+---
+
+## Entry 020 — Feature 4: photo mode and timestamped captures
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** A one-key clean view for screenshots and the demo, plus F12 capture with a confirmation.
+
+**Prompt:**
+> Add a photo mode toggled with P that hides the HUD, star list, filter panel, minimap, details and
+> tour overlay. F12 in photo mode saves a timestamped PNG and shows a short "Saved ..." message.
+> Keep the filename formatting in a small pure class with tests, and add a dev-aid environment
+> variable to start in photo mode for reproducible screenshots.
+
+**Response (summary):** `PhotoMode` formats `photo-YYYYMMDD-HHMMSS.png`; Program wraps all normal
+UI in a photo-mode guard, adds P/F12 handling, saves after `EndDrawing`, and shows a timed toast.
+
+**Critique of the AI output:**
+- Its first filename used `HH:mm:ss`, which is illegal on Windows and awkward to pass through a
+  shell. The name now uses a compact `yyyyMMdd-HHmmss` form with no colons, with a unit test.
+- It called `TakeScreenshot` while still inside the drawing block, which captured a partially drawn
+  frame. Saving now happens after `EndDrawing`, matching the existing screenshot path.
+- It hid only the main HUD, leaving the star list, filters, minimap and any details panel visible.
+  The whole UI block is now guarded, so photo mode shows only the chart and a small key hint.
+- It captured F12 globally, so accidental presses with panels open produced cluttered screenshots.
+  F12 is now active only in photo mode.
+- It left a tour running invisibly under photo mode, with the camera flying to the next stop every
+  nine seconds. Entering photo mode now ends the tour.
+- Opening search while in photo mode left the overlay drawn over a "clean" view. Opening search now
+  leaves photo mode first.
+- Its message timer decremented after drawing, so the first frame after expiry still showed the
+  toast. The timer now decrements at the top of the loop.
+- It passed an absolute screenshot path; raylib prepends the working directory and the save failed.
+  F12 uses a relative filename, as the existing screenshot aid already had to.
+
+**Verification:** 3 photo-mode tests (name format, uniqueness, message) and the full 222/222 suite.
+Screenshot `docs/preview-photo.png` shows the clean chart with only the photo-mode hint.
+
+---
+
+## Entry 021 — Feature 4: two-star measurement tool
+
+**Date:** 2026-12-11
+**Branch:** feature4-additional-facilities
+**Goal:** A practical astronomy tool: click two stars to see their true separation in light years and
+their angular separation as seen from the Sun, with a line drawn through 3D space.
+
+**Prompt:**
+> Add a `StarMeasurement` helper for straight-line distance in light years and angular separation
+> from the Sun, returning null for the same or invalid star. Add a C-key measurement mode: click a
+> star for point A, a second for B, draw a 3D line and screen markers, and show a bottom panel with
+> both names, distance and angle. Clicking a star while measuring must not fly. Esc closes the
+> measurement first. Keep all maths pure and tested.
+
+**Response (summary):** `StarMeasurement` (3D distance, normalised angular separation, validated
+pair construction), `MeasurementPanel` (guided A/B/final states) and Program state for mode, points,
+click routing, 3D line, markers, HUD flag and a `STAR_CHART_MEASURE` dev aid.
+
+**Critique of the AI output:**
+- Its first distance used only the X and Z axes, treating the chart as flat, so stars separated in
+  declination measured too close together. Distance now includes Y and converts parsecs to light
+  years; the test compares a known 3D diagonal.
+- Its angular separation normalised both position vectors without checking for zero. The Sun sits
+  at the origin, so measuring from Sol produced NaN. Zero-length directions now return 0 degrees.
+- `Between` initially accepted the same index twice and negative indexes, producing a pair with a
+  meaningless 0 ly result. It now validates both indexes and rejects identical stars.
+- Its click handler flew the camera to a star even in measurement mode, moving the observer between
+  setting A and B. Measurement clicks now only set points; list rows still fly, which is explicit.
+- It drew the measurement line during the star-field pass, so the additive star sprites painted
+  over it. The line is drawn in a separate 3D pass after the field.
+- It left the A/B markers and line visible after C or Esc closed the mode. Both are cleared, and the
+  Escape chain now closes measurement before the tour, selection or app.
+- Its panel was click-through: clicking it also unpinned the selected star. The panel rectangle is
+  now part of the hit-test guard and swallows clicks.
+- It drew the line in photo mode, spoiling clean captures. The line and markers are suppressed there.
+- It read the departed star names on every draw but built the pair inside the panel. The panel now
+  receives a validated `StarPair` and only formats it.
+
+**Verification:** 13 measurement cases (3D distance, zero distance, 90/0/180-degree angles, origin
+safety, pair construction, invalid indexes) plus the full 234/234 suite. Screenshot
+`docs/preview-measure.png` shows Sirius to Vega: 33.17 ly apart and 157.9 degrees apart from the Sun.
+
+---

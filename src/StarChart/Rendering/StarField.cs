@@ -1,6 +1,7 @@
 using System.Numerics;
 using Raylib_cs;
 using StarChart.Models;
+using StarChart.Navigation;
 
 namespace StarChart.Rendering;
 
@@ -96,15 +97,35 @@ public sealed class StarField : IDisposable
     /// <summary>Display colour of a star.</summary>
     public Color ColourOf(int index) => _colours[index];
 
-    /// <summary>Number of stars that would be drawn with the given filter.</summary>
-    public int VisibleCount(bool includeUnnamed)
+    /// <summary>Number of stars that would be drawn with the name and display filters.</summary>
+    public int VisibleCount(bool includeUnnamed, StarFilter? filter = null)
     {
-        if (includeUnnamed)
+        if (filter is null)
         {
-            return StarCount;
+            return includeUnnamed ? StarCount : _hasProperName.Count(named => named);
         }
 
-        return _hasProperName.Count(named => named);
+        var count = 0;
+        for (var i = 0; i < _positions.Length; i++)
+        {
+            if (Passes(i, includeUnnamed, filter))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>True when a star passes both the name toggle and the active display filter.</summary>
+    private bool Passes(int index, bool includeUnnamed, StarFilter? filter)
+    {
+        if (!includeUnnamed && !_hasProperName[index])
+        {
+            return false;
+        }
+
+        return filter is null || filter.Matches(_stars.Stars[index]);
     }
 
     /// <summary>
@@ -135,7 +156,12 @@ public sealed class StarField : IDisposable
     }
 
     /// <summary>Draws the star field in 3D, then its labels in screen space.</summary>
-    public void Draw(Camera3D camera, bool includeUnnamed, bool drawLabels, float time)
+    public void Draw(
+        Camera3D camera,
+        bool includeUnnamed,
+        bool drawLabels,
+        float time,
+        StarFilter? filter = null)
     {
         EnsureGlowTexture();
 
@@ -158,7 +184,7 @@ public sealed class StarField : IDisposable
         DrawGlow(Vector3.Zero, right, up, sunSize, new Color(255, 200, 120, 210), 1f);
         DrawGlow(Vector3.Zero, right, up, sunSize * 0.34f, new Color(255, 245, 220, 255), 1f);
 
-        DrawStars(camera, right, up, includeUnnamed, time);
+        DrawStars(camera, right, up, includeUnnamed, time, filter);
 
         Rlgl.SetTexture(0);
         Rlgl.EnableDepthMask();
@@ -168,11 +194,17 @@ public sealed class StarField : IDisposable
 
         if (drawLabels)
         {
-            DrawLabels(camera, includeUnnamed);
+            DrawLabels(camera, includeUnnamed, filter);
         }
     }
 
-    private void DrawStars(Camera3D camera, Vector3 right, Vector3 up, bool includeUnnamed, float time)
+    private void DrawStars(
+        Camera3D camera,
+        Vector3 right,
+        Vector3 up,
+        bool includeUnnamed,
+        float time,
+        StarFilter? filter)
     {
         var texture = _glow;
 
@@ -185,7 +217,7 @@ public sealed class StarField : IDisposable
 
             for (var i = start; i < end; i++)
             {
-                if (!includeUnnamed && !_hasProperName[i])
+                if (!Passes(i, includeUnnamed, filter))
                 {
                     continue;
                 }
@@ -234,7 +266,11 @@ public sealed class StarField : IDisposable
     /// capped at <see cref="MaxLabels"/> and skipping boxes that would overlap.
     /// </summary>
     public IReadOnlyList<(int Index, Vector2 ScreenPosition)> SelectLabels(
-        Camera3D camera, int screenWidth, int screenHeight, bool includeUnnamed = true)
+        Camera3D camera,
+        int screenWidth,
+        int screenHeight,
+        bool includeUnnamed = true,
+        StarFilter? filter = null)
     {
         var result = new List<(int, Vector2)>();
         var occupied = new List<(float X, float Y, float Width, float Height)>();
@@ -251,7 +287,7 @@ public sealed class StarField : IDisposable
                 break;
             }
 
-            if (!includeUnnamed && !_hasProperName[index])
+            if (!Passes(index, includeUnnamed, filter))
             {
                 continue;
             }
@@ -308,7 +344,8 @@ public sealed class StarField : IDisposable
         int screenWidth,
         int screenHeight,
         bool includeUnnamed,
-        float radiusPixels = 16f)
+        float radiusPixels = 16f,
+        StarFilter? filter = null)
     {
         var viewProjection = BuildViewProjection(camera, screenWidth, screenHeight);
 
@@ -318,7 +355,7 @@ public sealed class StarField : IDisposable
 
         for (var i = 0; i < _positions.Length; i++)
         {
-            if (!includeUnnamed && !_hasProperName[i])
+            if (!Passes(i, includeUnnamed, filter))
             {
                 continue;
             }
@@ -433,12 +470,12 @@ public sealed class StarField : IDisposable
         a.X < b.X + b.Width && b.X < a.X + a.Width &&
         a.Y < b.Y + b.Height && b.Y < a.Y + a.Height;
 
-    private void DrawLabels(Camera3D camera, bool includeUnnamed)
+    private void DrawLabels(Camera3D camera, bool includeUnnamed, StarFilter? filter = null)
     {
         var width = Raylib.GetScreenWidth();
         var height = Raylib.GetScreenHeight();
 
-        foreach (var (index, screen) in SelectLabels(camera, width, height, includeUnnamed))
+        foreach (var (index, screen) in SelectLabels(camera, width, height, includeUnnamed, filter))
         {
             var star = _stars.Stars[index];
             var label = star.HasProperName

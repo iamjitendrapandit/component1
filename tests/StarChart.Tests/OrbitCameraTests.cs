@@ -206,4 +206,101 @@ public class OrbitCameraTests
         Assert.Equal(0f, camera.Target.X, 4);
         Assert.Equal(0f, camera.Target.Z, 4);
     }
+
+    /// <summary>Starting a flight marks the camera as flying.</summary>
+    [Fact]
+    public void FlyTo_StartsFlight()
+    {
+        var camera = new OrbitCamera();
+
+        camera.FlyTo(new Vector3(10, 0, 0), 2f, 1f);
+
+        Assert.True(camera.IsFlying);
+    }
+
+    /// <summary>Half-way through a flight the camera is half-way between the two targets.</summary>
+    [Fact]
+    public void Update_HalfWay_MovesCameraHalfWay()
+    {
+        var camera = new OrbitCamera();
+        camera.FlyTo(new Vector3(10, 0, 0), 2f, 2f);
+
+        for (var i = 0; i < 20; i++)
+        {
+            camera.Update(0.05f);
+        }
+
+        Assert.Equal(5f, camera.Target.X, 2);
+        Assert.InRange(camera.Distance, 2f, OrbitCamera.DefaultDistance);
+        Assert.True(camera.IsFlying);
+    }
+
+    /// <summary>Finishing a flight lands exactly on the destination and stops flying.</summary>
+    [Fact]
+    public void Update_CompletesFlightExactly()
+    {
+        var camera = new OrbitCamera();
+        var destination = new Vector3(-3, 4, 5);
+        camera.FlyTo(destination, 1.5f, 1f);
+
+        for (var i = 0; i < 40; i++)
+        {
+            camera.Update(0.05f);
+        }
+
+        Assert.False(camera.IsFlying);
+        Assert.Equal(destination, camera.Target);
+        Assert.Equal(1.5f, camera.Distance, 4);
+        Assert.Equal(1.5f, camera.DesiredDistance, 4);
+    }
+
+    /// <summary>Cancelling a flight stops further interpolation.</summary>
+    [Fact]
+    public void CancelFlight_StopsMovement()
+    {
+        var camera = new OrbitCamera();
+        camera.FlyTo(new Vector3(100, 0, 0), 2f, 5f);
+        camera.Update(0.5f);
+
+        camera.CancelFlight();
+        var afterCancel = camera.Target;
+        camera.Update(1f);
+
+        Assert.False(camera.IsFlying);
+        Assert.Equal(afterCancel, camera.Target);
+    }
+
+    /// <summary>Easing is slow at both ends and reaches exact endpoints.</summary>
+    [Fact]
+    public void SmoothStep_EasesInAndOut()
+    {
+        Assert.Equal(0f, OrbitCamera.SmoothStep(0f));
+        Assert.Equal(1f, OrbitCamera.SmoothStep(1f));
+        Assert.Equal(0.5f, OrbitCamera.SmoothStep(0.5f), 4);
+        Assert.True(OrbitCamera.SmoothStep(0.1f) < 0.1f);
+        Assert.True(OrbitCamera.SmoothStep(0.9f) > 0.9f);
+    }
+
+    /// <summary>Easing clamps out-of-range input instead of producing wild values.</summary>
+    [Theory]
+    [InlineData(-2f)]
+    [InlineData(4f)]
+    public void SmoothStep_ClampsInput(float t)
+    {
+        Assert.InRange(OrbitCamera.SmoothStep(t), 0f, 1f);
+    }
+
+    /// <summary>A negative frame time must not rewind the flight.</summary>
+    [Fact]
+    public void Update_NegativeDeltaTime_DoesNotRewind()
+    {
+        var camera = new OrbitCamera();
+        camera.FlyTo(new Vector3(10, 0, 0), 2f, 1f);
+        camera.Update(0.5f);
+        var position = camera.Target;
+
+        camera.Update(-5f);
+
+        Assert.Equal(position, camera.Target);
+    }
 }

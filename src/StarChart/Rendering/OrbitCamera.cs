@@ -45,6 +45,17 @@ public sealed class OrbitCamera
     /// <summary>When true, zoom glides towards its target instead of snapping.</summary>
     public bool SmoothZoom { get; set; } = true;
 
+    /// <summary>True while an animated flight is in progress.</summary>
+    public bool IsFlying => _flying;
+
+    private Vector3 _flightFromTarget;
+    private Vector3 _flightToTarget;
+    private float _flightFromDistance;
+    private float _flightToDistance;
+    private float _flightElapsed;
+    private float _flightDuration;
+    private bool _flying;
+
     /// <summary>Camera position derived from target, yaw, pitch and distance.</summary>
     public Vector3 Position
     {
@@ -102,8 +113,15 @@ public sealed class OrbitCamera
         }
     }
 
-    /// <summary>Advances zoom smoothing. Call once per frame with the frame time in seconds.</summary>
+    /// <summary>Advances zoom smoothing and any flight animation. Call once per frame.</summary>
     public void Update(float deltaTime)
+    {
+        var dt = MathF.Max(0f, deltaTime);
+        StepZoom(dt);
+        StepFlight(dt);
+    }
+
+    private void StepZoom(float deltaTime)
     {
         if (!SmoothZoom)
         {
@@ -111,8 +129,59 @@ public sealed class OrbitCamera
             return;
         }
 
-        var t = 1f - MathF.Exp(-ZoomSmoothing * MathF.Max(0f, deltaTime));
+        var t = 1f - MathF.Exp(-ZoomSmoothing * deltaTime);
         Distance += (DesiredDistance - Distance) * t;
+    }
+
+    private void StepFlight(float deltaTime)
+    {
+        if (!_flying)
+        {
+            return;
+        }
+
+        _flightElapsed += deltaTime;
+        var t = Math.Clamp(_flightElapsed / _flightDuration, 0f, 1f);
+        var eased = SmoothStep(t);
+
+        Target = Vector3.Lerp(_flightFromTarget, _flightToTarget, eased);
+        Distance = DesiredDistance = _flightFromDistance + (_flightToDistance - _flightFromDistance) * eased;
+
+        if (t >= 1f)
+        {
+            Target = _flightToTarget;
+            Distance = DesiredDistance = _flightToDistance;
+            _flying = false;
+        }
+    }
+
+    /// <summary>Smoothstep easing: slow at both ends, fastest in the middle. Input is clamped to 0–1.</summary>
+    public static float SmoothStep(float t)
+    {
+        t = Math.Clamp(t, 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+
+    /// <summary>
+    /// Starts an animated flight to a point, ending at the given orbit distance. The duration is in
+    /// seconds; manual input cancels the flight with <see cref="CancelFlight"/>.
+    /// </summary>
+    public void FlyTo(Vector3 point, float distance, float duration = 1.2f)
+    {
+        _flightFromTarget = Target;
+        _flightToTarget = point;
+        _flightFromDistance = Distance;
+        _flightToDistance = Math.Clamp(distance, MinDistance, MaxDistance);
+        _flightElapsed = 0f;
+        _flightDuration = MathF.Max(0.05f, duration);
+        _flying = true;
+    }
+
+    /// <summary>Stops an animated flight where it is, leaving the camera at its current position.</summary>
+    public void CancelFlight()
+    {
+        _flying = false;
+        DesiredDistance = Distance;
     }
 
     /// <summary>
@@ -156,6 +225,7 @@ public sealed class OrbitCamera
     /// <summary>Restores the default view.</summary>
     public void Reset()
     {
+        _flying = false;
         Target = Vector3.Zero;
         Yaw = DefaultYaw;
         Pitch = DefaultPitch;

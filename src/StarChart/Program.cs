@@ -2,6 +2,7 @@
 using Raylib_cs;
 using StarChart.Data;
 using StarChart.Models;
+using StarChart.Navigation;
 using StarChart.Rendering;
 
 const int ScreenWidth = 1440;
@@ -12,6 +13,7 @@ var stars = StarCollection.Load(dataPath);
 var facts = StarFacts.Load(Path.Combine(AppContext.BaseDirectory, "data", "star-facts.json"));
 var field = new StarField(stars);
 var camera = new OrbitCamera();
+var dust = new DustField();
 
 Console.WriteLine($"Loaded {field.StarCount} stars ({field.NamedCount} named) from {dataPath}");
 Console.WriteLine($"Curated facts for {facts.Count} stars");
@@ -23,6 +25,13 @@ var showUnnamed = true;
 var showLabels = true;
 var showGrid = false;
 int? selected = null;
+
+// Navigation state: which star the local list is centred on, where we are flying to, and how far
+// the camera has travelled since the last reset.
+var focusIndex = SolIndex(stars);
+int? targetIndex = null;
+var travelledLightYears = 0.0;
+var neighbours = StarNeighbourhood.Nearest(stars, PositionOf(stars, focusIndex), 7).ToList();
 
 // Development aid: STAR_CHART_PIN=<star name> starts with that star's details pinned.
 if (Environment.GetEnvironmentVariable("STAR_CHART_PIN") is { Length: > 0 } pinnedName)
@@ -45,7 +54,35 @@ if (double.TryParse(Environment.GetEnvironmentVariable("STAR_CHART_ZOOM"), out v
 
 // Development aid: set STAR_CHART_SCREENSHOT=/path/shot.png to capture the rendered frame and exit.
 var screenshotPath = Environment.GetEnvironmentVariable("STAR_CHART_SCREENSHOT");
+var screenshotFrame = int.TryParse(
+    Environment.GetEnvironmentVariable("STAR_CHART_SCREENSHOT_FRAME"), out var requestedFrame)
+    ? requestedFrame
+    : 45;
+var forceIntro = Environment.GetEnvironmentVariable("STAR_CHART_INTRO") == "1";
 var frame = 0;
+
+// Opening fly-in: start far outside the local bubble and glide in to the Sun. Skipped for
+// screenshots unless STAR_CHART_INTRO=1, so captures show the settled view.
+if (forceIntro || string.IsNullOrEmpty(screenshotPath))
+{
+    camera.SetDistance(camera.MaxDistance - 60f);
+    camera.FlyTo(Vector3.Zero, OrbitCamera.DefaultDistance, 4f);
+}
+
+var previousCameraPosition = camera.Position;
+
+// Development aid: STAR_CHART_FLY=<star name> starts a flight to that star, for demos/screenshots.
+if (Environment.GetEnvironmentVariable("STAR_CHART_FLY") is { Length: > 0 } flyName)
+{
+    for (var i = 0; i < stars.Count; i++)
+    {
+        if (string.Equals(stars.Stars[i].DisplayName, flyName, StringComparison.OrdinalIgnoreCase))
+        {
+            FlyToStar(i);
+            break;
+        }
+    }
+}
 
 while (!Raylib.WindowShouldClose())
 {
@@ -57,11 +94,14 @@ while (!Raylib.WindowShouldClose())
         : 1f;
     var moveSpeed = camera.Distance * 0.8f * dt * boost;
 
+    var manualInput = false;
+
     // Mouse: left drag orbits, right/middle drag pans the sky.
     if (Raylib.IsMouseButtonDown(MouseButton.Left))
     {
         var delta = Raylib.GetMouseDelta();
         camera.Orbit(-delta.X * 0.005f, delta.Y * 0.005f);
+        manualInput = true;
     }
 
     if (Raylib.IsMouseButtonDown(MouseButton.Right) || Raylib.IsMouseButtonDown(MouseButton.Middle))
@@ -69,6 +109,7 @@ while (!Raylib.WindowShouldClose())
         var delta = Raylib.GetMouseDelta();
         var panScale = camera.Distance * 0.0015f;
         camera.Pan(-delta.X * panScale, delta.Y * panScale);
+        manualInput = true;
     }
 
     // Zoom: wheel, or Z / X keys.
@@ -76,30 +117,72 @@ while (!Raylib.WindowShouldClose())
     if (wheel != 0)
     {
         camera.Zoom(wheel);
+        manualInput = true;
     }
 
-    if (Raylib.IsKeyDown(KeyboardKey.Z)) camera.Zoom(12f * dt);
-    if (Raylib.IsKeyDown(KeyboardKey.X)) camera.Zoom(-12f * dt);
+    if (Raylib.IsKeyDown(KeyboardKey.Z)) { camera.Zoom(12f * dt); manualInput = true; }
+    if (Raylib.IsKeyDown(KeyboardKey.X)) { camera.Zoom(-12f * dt); manualInput = true; }
 
     // Movement: WASD flies along the view, Q/E moves vertically, arrows pan.
-    if (Raylib.IsKeyDown(KeyboardKey.W)) camera.Move(moveSpeed, 0, 0);
-    if (Raylib.IsKeyDown(KeyboardKey.S)) camera.Move(-moveSpeed, 0, 0);
-    if (Raylib.IsKeyDown(KeyboardKey.A)) camera.Move(0, -moveSpeed, 0);
-    if (Raylib.IsKeyDown(KeyboardKey.D)) camera.Move(0, moveSpeed, 0);
-    if (Raylib.IsKeyDown(KeyboardKey.Q)) camera.Lift(moveSpeed);
-    if (Raylib.IsKeyDown(KeyboardKey.E)) camera.Lift(-moveSpeed);
+    if (Raylib.IsKeyDown(KeyboardKey.W)) { camera.Move(moveSpeed, 0, 0); manualInput = true; }
+    if (Raylib.IsKeyDown(KeyboardKey.S)) { camera.Move(-moveSpeed, 0, 0); manualInput = true; }
+    if (Raylib.IsKeyDown(KeyboardKey.A)) { camera.Move(0, -moveSpeed, 0); manualInput = true; }
+    if (Raylib.IsKeyDown(KeyboardKey.D)) { camera.Move(0, moveSpeed, 0); manualInput = true; }
+    if (Raylib.IsKeyDown(KeyboardKey.Q)) { camera.Lift(moveSpeed); manualInput = true; }
+    if (Raylib.IsKeyDown(KeyboardKey.E)) { camera.Lift(-moveSpeed); manualInput = true; }
 
-    if (Raylib.IsKeyDown(KeyboardKey.Up)) camera.Pan(moveSpeed, 0);
-    if (Raylib.IsKeyDown(KeyboardKey.Down)) camera.Pan(-moveSpeed, 0);
-    if (Raylib.IsKeyDown(KeyboardKey.Left)) camera.Pan(0, -moveSpeed);
-    if (Raylib.IsKeyDown(KeyboardKey.Right)) camera.Pan(0, moveSpeed);
+    if (Raylib.IsKeyDown(KeyboardKey.Up)) { camera.Pan(moveSpeed, 0); manualInput = true; }
+    if (Raylib.IsKeyDown(KeyboardKey.Down)) { camera.Pan(-moveSpeed, 0); manualInput = true; }
+    if (Raylib.IsKeyDown(KeyboardKey.Left)) { camera.Pan(0, -moveSpeed); manualInput = true; }
+    if (Raylib.IsKeyDown(KeyboardKey.Right)) { camera.Pan(0, moveSpeed); manualInput = true; }
 
-    if (Raylib.IsKeyPressed(KeyboardKey.R)) camera.Reset();
+    // Taking manual control interrupts an animated flight.
+    if (manualInput)
+    {
+        camera.CancelFlight();
+    }
+
+    if (Raylib.IsKeyPressed(KeyboardKey.R))
+    {
+        camera.Reset();
+        focusIndex = SolIndex(stars);
+        targetIndex = null;
+        selected = null;
+        travelledLightYears = 0;
+        neighbours = StarNeighbourhood.Nearest(stars, PositionOf(stars, focusIndex), 7).ToList();
+    }
+
     if (Raylib.IsKeyPressed(KeyboardKey.U)) showUnnamed = !showUnnamed;
     if (Raylib.IsKeyPressed(KeyboardKey.N)) showLabels = !showLabels;
     if (Raylib.IsKeyPressed(KeyboardKey.G)) showGrid = !showGrid;
 
+    var wasFlying = camera.IsFlying;
     camera.Update(dt);
+
+    // Landing: centre the local list on the star we just flew to. The opening fly-in just resets
+    // the travel counter so it measures the user's own flying.
+    if (wasFlying && !camera.IsFlying)
+    {
+        if (targetIndex is int landedIndex)
+        {
+            focusIndex = landedIndex;
+            selected = landedIndex;
+            travelledLightYears = 0;
+            neighbours = StarNeighbourhood.Nearest(stars, PositionOf(stars, focusIndex), 7).ToList();
+            targetIndex = null;
+        }
+        else
+        {
+            travelledLightYears = 0;
+        }
+    }
+
+    var cameraPosition = camera.Position;
+    var velocity = cameraPosition - previousCameraPosition;
+    previousCameraPosition = cameraPosition;
+    travelledLightYears += velocity.Length() * Star.LightYearsPerParsec;
+    var dustRadius = Math.Clamp(camera.Distance * 0.09f, 0.3f, 8f);
+    dust.Update(cameraPosition, dustRadius);
 
     // Click-to-pin: press, release with almost no movement.
     if (Raylib.IsMouseButtonPressed(MouseButton.Left))
@@ -114,11 +197,41 @@ while (!Raylib.WindowShouldClose())
         pressMoved = true;
     }
 
-    var hovered = field.Pick(camera.Camera, mouse, ScreenWidth, ScreenHeight, showUnnamed);
+    // The star list takes priority: clicks on a row fly there, and stars behind the panel are
+    // not picked.
+    const int listX = 12;
+    var listY = 220;
+    var listBounds = LocalStarPanel.Bounds(listX, listY, neighbours.Count);
+    var overList = Raylib.CheckCollisionPointRec(mouse, listBounds);
+    var listHover = LocalStarPanel.HitTest(mouse, listX, listY, neighbours.Count);
+
+    var hovered = overList
+        ? null
+        : field.Pick(camera.Camera, mouse, ScreenWidth, ScreenHeight, showUnnamed);
 
     if (Raylib.IsMouseButtonReleased(MouseButton.Left) && !pressMoved)
     {
-        selected = selected == hovered ? null : hovered;
+        if (listHover is int row)
+        {
+            FlyToStar(neighbours[row].Index);
+        }
+        else if (hovered is int picked)
+        {
+            FlyToStar(picked);
+        }
+        else
+        {
+            selected = null;
+        }
+    }
+
+    // Number keys 1–7 fly to the matching row without using the mouse.
+    for (var i = 0; i < Math.Min(7, neighbours.Count); i++)
+    {
+        if (Raylib.IsKeyPressed((KeyboardKey)((int)KeyboardKey.One + i)))
+        {
+            FlyToStar(neighbours[i].Index);
+        }
     }
 
     if (Raylib.IsKeyPressed(KeyboardKey.Escape) && selected is not null)
@@ -136,6 +249,10 @@ while (!Raylib.WindowShouldClose())
         Raylib.EndMode3D();
     }
 
+    Raylib.BeginMode3D(camera.Camera);
+    dust.Draw(camera.Camera, velocity, (float)Raylib.GetTime());
+    Raylib.EndMode3D();
+
     field.Draw(camera.Camera, showUnnamed, showLabels, (float)Raylib.GetTime());
 
     // Highlight the star under the cursor, and any pinned star.
@@ -149,7 +266,36 @@ while (!Raylib.WindowShouldClose())
         DrawRing(field.Project(camera.Camera, selectedIndex, ScreenWidth, ScreenHeight), new Color(120, 200, 255, 255));
     }
 
-    DrawHud(camera, field, showUnnamed, showLabels, showGrid, boost > 1f, selected is not null);
+    var focusStar = stars.Stars[focusIndex];
+    var focusPosition = PositionOf(stars, focusIndex);
+    var focusLine = $"Focus: {focusStar.DisplayName}   {FlightMath.DistanceLightYears(Vector3.Zero, focusPosition):0.0} ly from the Sun";
+    var navLine =
+        $"Bearing {FlightMath.BearingDegrees(focusPosition):0}°   Path {FlightMath.PathDegrees(focusPosition):+0;-0;0}°   Travelled {travelledLightYears:0.0} ly";
+
+    var targetLine = "Click a star or list row to fly there";
+    if (targetIndex is int readoutTarget)
+    {
+        var targetPosition = PositionOf(stars, readoutTarget);
+        var delta = targetPosition - focusPosition;
+        targetLine =
+            $"Target: {stars.Stars[readoutTarget].DisplayName}   " +
+            $"{FlightMath.DistanceLightYears(focusPosition, targetPosition):0.0} ly   " +
+            $"bearing {FlightMath.BearingDegrees(delta):0}°   path {FlightMath.PathDegrees(delta):+0;-0;0}°";
+    }
+
+    DrawHud(camera, field, showUnnamed, showLabels, showGrid, boost > 1f, selected is not null, focusLine, navLine, targetLine);
+
+    int? activeRow = null;
+    if (targetIndex is int activeTarget)
+    {
+        var row = neighbours.FindIndex(n => n.Index == activeTarget);
+        if (row >= 0)
+        {
+            activeRow = row;
+        }
+    }
+
+    LocalStarPanel.Draw(neighbours, focusStar.DisplayName, listX, listY, listHover, activeRow);
 
     var infoIndex = selected ?? hovered;
     if (infoIndex is int index && index >= 0 && index < field.StarCount)
@@ -166,7 +312,7 @@ while (!Raylib.WindowShouldClose())
     Raylib.EndDrawing();
 
     frame++;
-    if (!string.IsNullOrEmpty(screenshotPath) && frame == 45)
+    if (!string.IsNullOrEmpty(screenshotPath) && frame == screenshotFrame)
     {
         Raylib.TakeScreenshot(screenshotPath);
         break;
@@ -194,23 +340,49 @@ static void DrawHud(
     bool showLabels,
     bool showGrid,
     bool boosting,
-    bool hasSelection)
+    bool hasSelection,
+    string focusLine,
+    string navLine,
+    string targetLine)
 {
     var visible = field.VisibleCount(showUnnamed);
-    var panel = new Color(0, 0, 0, 170);
+    var panel = new Color(0, 0, 0, 175);
 
-    Raylib.DrawRectangle(12, 12, 400, 150, panel);
+    Raylib.DrawRectangle(12, 12, 560, 200, panel);
     Raylib.DrawText("3D Star Chart", 24, 22, 22, Color.RayWhite);
-    Raylib.DrawText($"Stars: {visible} / {field.StarCount}   Named: {field.NamedCount}   Labelled: {field.LabelCandidateCount}", 24, 52, 16, Color.LightGray);
-    Raylib.DrawText($"Zoom: {camera.Distance:0.0} pc   (target {camera.DesiredDistance:0.0})", 24, 74, 16, Color.LightGray);
-    Raylib.DrawText($"FPS: {Raylib.GetFPS()}{(boosting ? "   BOOST x5" : string.Empty)}", 24, 96, 16, Color.DarkGray);
+    Raylib.DrawText($"Stars: {visible} / {field.StarCount}   Named: {field.NamedCount}   Labelled: {field.LabelCandidateCount}", 24, 50, 16, Color.LightGray);
+    Raylib.DrawText($"Zoom: {camera.Distance:0.0} pc   (target {camera.DesiredDistance:0.0})", 24, 72, 16, Color.LightGray);
+    Raylib.DrawText(focusLine, 24, 94, 15, Color.SkyBlue);
+    Raylib.DrawText(navLine, 24, 116, 15, Color.SkyBlue);
+    Raylib.DrawText(targetLine, 24, 138, 14, new Color(255, 215, 150, 255));
+    Raylib.DrawText($"FPS: {Raylib.GetFPS()}{(boosting ? "   BOOST x5" : string.Empty)}", 24, 160, 14, Color.DarkGray);
 
     var flags = $"Unnamed {(showUnnamed ? "ON" : "OFF")}  |  Labels {(showLabels ? "ON" : "OFF")}  |  Grid {(showGrid ? "ON" : "OFF")}" +
                 (hasSelection ? "  |  PINNED" : string.Empty);
-    Raylib.DrawText(flags, 24, 124, 14, Color.SkyBlue);
+    Raylib.DrawText(flags, 24, 181, 14, Color.SkyBlue);
 
-    Raylib.DrawRectangle(12, ScreenHeight - 104, 760, 92, panel);
-    Raylib.DrawText("Hover a star for details   |   Click to pin   |   Click again or ESC to unpin", 24, ScreenHeight - 94, 16, Color.SkyBlue);
-    Raylib.DrawText("Wheel or Z/X: zoom   |   Left drag: orbit   |   Right drag: pan   |   Shift: boost x5", 24, ScreenHeight - 70, 16, Color.LightGray);
-    Raylib.DrawText("W/S fly   A/D strafe   Q/E up-down   Arrows pan   R reset   U/N/G toggles   ESC quit", 24, ScreenHeight - 46, 16, Color.LightGray);
+    Raylib.DrawRectangle(12, ScreenHeight - 104, 940, 92, panel);
+    Raylib.DrawText("Click a star or list row to fly there   |   1-7: fly to a local star   |   R: reset", 24, ScreenHeight - 94, 16, Color.SkyBlue);
+    Raylib.DrawText("Wheel or Z/X zoom   |   Left drag orbit   |   Right drag pan   |   Shift boost x5   |   Hover = details", 24, ScreenHeight - 70, 16, Color.LightGray);
+    Raylib.DrawText("W/S fly   A/D strafe   Q/E up-down   Arrows pan   U/N/G toggles   ESC unpin/quit", 24, ScreenHeight - 46, 16, Color.LightGray);
+}
+
+static Vector3 PositionOf(StarCollection stars, int index)
+{
+    var star = stars.Stars[index];
+    return new Vector3((float)star.X, (float)star.Y, (float)star.Z);
+}
+
+static int SolIndex(StarCollection stars) =>
+    Enumerable.Range(0, stars.Count).First(index => stars.Stars[index].DisplayName == "Sol");
+
+void FlyToStar(int index)
+{
+    var destination = PositionOf(stars, index);
+    var distanceLy = FlightMath.DistanceLightYears(camera.Target, destination);
+    var duration = Math.Clamp(0.7f + (float)Math.Log10(1 + distanceLy) * 0.9f, 0.8f, 3f);
+
+    camera.FlyTo(destination, 1.2f, duration);
+    targetIndex = index;
+    selected = index;
 }

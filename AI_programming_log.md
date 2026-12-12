@@ -401,3 +401,120 @@ shows description, distance, catalogue ids and curated facts. README updated wit
 columns and new previews.
 
 ---
+
+## Entry 013 — Animated fly-to flights
+
+**Date:** 2026-12-11
+**Branch:** feature3-3d-movement
+**Goal:** Feature 3 needs the camera to fly smoothly to a star instead of teleporting, and an opening
+fly-in from deep space to the Sun.
+
+**Prompt:**
+> Add a `FlyTo(point, distance, duration)` animation to `OrbitCamera` that interpolates the target and
+> zoom with smoothstep easing, reports `IsFlying`, can be cancelled by manual input, and never
+> rewinds if a frame arrives with a negative delta time. Keep the maths pure so it can be tested
+> without a window.
+
+**Response (summary):** a small flight state (from/to target, from/to distance, elapsed, duration)
+advanced by `Update`, with a public static `SmoothStep` easing function and `CancelFlight`.
+
+**Critique of the AI output:**
+- Its first version used `Vector3.Lerp` with a *linear* `t`. That starts and stops abruptly, which
+  reads as a camera teleport with a hitch. Replaced with smoothstep (`t²(3−2t)`), which is slow at
+  both ends and fastest in the middle.
+- It interpolated `Distance` but left `DesiredDistance` unset, so the zoom smoother immediately
+  dragged the camera back towards the old distance. Both are now driven during the flight.
+- It kept the flight running if the user grabbed the mouse, fighting their input. Manual orbit,
+  pan or zoom now cancels the animation.
+- It used `MathF.Lerp`, which does not exist in .NET. Replaced with an explicit
+  `from + (to − from) · t`.
+- It did not clamp negative frame times, which can happen when a window is dragged or the app
+  resumes from sleep; a negative delta rewound the flight. Delta time is clamped to zero.
+
+**Verification:** 7 new camera tests (half-way interpolation, exact landing, cancellation, easing
+endpoints, negative delta), 119/119 total.
+
+---
+
+## Entry 014 — Dust field and opening fly-in
+
+**Date:** 2026-12-11
+**Branch:** feature3-3d-movement
+**Goal:** Sell the feeling of movement through space with dust streaks, and open the app with a
+fly-in from deep space to the Sun.
+
+**Prompt:**
+> Write a `DustField` of ~700 motes that stay in a cube around the camera, wrap when the camera
+> moves, and draw as short additive streaks opposite the direction of travel. Fade them out when
+> the camera is still. Add an opening animation that starts 340 pc out and glides to the default
+> 70 pc view over four seconds.
+
+**Response (summary):** deterministic particles from a seeded `Random`, cube wrapping via a
+half-open modulo, batched `Rlgl` line drawing with depth writes disabled, and an intro flight that
+re-uses Entry 013's `FlyTo`.
+
+**Critique of the AI output:**
+- Its first version kept particles at fixed world positions and never respawned them, so after a few
+  seconds of flight all the dust was behind the camera and the effect disappeared. They now wrap
+  around the camera every frame.
+- It drew dots instead of streaks, which read as a slightly dirty screen. Each mote is now drawn as
+  a line from its position back along the velocity vector, giving a motion-blur look.
+- It wrapped with `MathF.IEEERemainder`, which returns values in [−half, half] but flips the sign at
+  the boundary, making single particles jump across the cube. Replaced with a half-open modulo
+  helper; a boundary unit test caught my own wrong expectation for −half.
+- Its trail length was proportional to velocity with no cap, so a Shift+W boost drew lines hundreds
+  of parsecs long. Trail length is capped at half the dust radius.
+- It drew dust every frame even when stationary, wasting draw calls and adding visual noise. Drawing
+  now returns early when the camera has not moved.
+- Its initial radius ignored zoom, so dust was invisible when zoomed out and inside your face when
+  zoomed in. Radius now scales with camera distance, clamped to 0.3–8 pc.
+
+**Verification:** 15 dust tests (determinism, wrapping, cube bounds, zero radius), 134/134 total.
+Screenshot `docs/preview-dust.png` shows the opening fly-in with streaks; intro is skipped for
+normal screenshots so captures show a settled view.
+
+---
+
+## Entry 015 — Local star list, click-to-fly and navigation readouts
+
+**Date:** 2026-12-11
+**Branch:** feature3-3d-movement
+**Goal:** Feature 3 asks for a list of nearby stars, flying to a selected target, and distance /
+bearing / path readouts.
+
+**Prompt:**
+> Find the seven stars nearest the current focus and draw them as a clickable list with distance in
+> light years, bearing and path. Clicking a row (or pressing 1-7) should fly the camera there, and
+> the list should re-centre on the destination once the flight lands. Add distance, bearing, path
+> and travelled-distance readouts to the HUD.
+
+**Response (summary):** `StarNeighbourhood.Nearest` (sorted by distance, duplicate systems
+excluded), `FlightMath` for bearing/path/light-year maths, `LocalStarPanel` for drawing and row
+hit-testing, and Program wiring for clicks, number keys, landing and readouts.
+
+**Critique of the AI output:**
+- Its first click handler flew to a list row *and* also selected the star behind the panel, because
+  both hit-tests ran unconditionally. The list is now tested first and star picking is skipped while
+  the cursor is over the panel.
+- It updated the focus the moment you clicked, so the "target distance" readout instantly became
+  0.0 ly. Focus and the neighbour list now update when the flight actually lands.
+- Its `Nearest` kept catalogue duplicates sitting on the focus (Sirius A and B), so the top rows
+  read "0.0 ly". A 0.05 pc exclusion removes duplicate records for the same system.
+- It accumulated the opening fly-in (340 pc = 1,109 ly) into "travelled", so the app started showing
+  a four-digit distance. The counter now resets when the intro lands and when a flight arrives, so
+  it measures the user's own flying.
+- It printed "1–7" with an en dash; raylib's default font has no en-dash glyph and drew "1?7".
+  Replaced with a plain hyphen.
+- It described an A-type star as "A white in Canis Major" — inherited from Entry 010's noun handling.
+  Colour-only kinds now read "A white star in ...", while "carbon star" and "white dwarf" are left
+  alone.
+- Its flight duration was a fixed 1.2 s regardless of distance, so crossing 100 ly felt instantaneous.
+  Duration now scales with `log10(1 + distance)` and is clamped to 0.8–3 s.
+- Clicking a star in the 3D view only pinned its details; the flight was wired to the list only. A
+  star click now flies there too, and clicking empty space unpins.
+
+**Verification:** 12 navigation tests (ordering, focus exclusion, count, bearings, path, conversion),
+153/153 total. Screenshots `docs/preview-feature3.png`, `docs/preview-flyto.png` (mid-flight with
+dust) and `docs/preview-arrived.png` (list re-centred on Sirius) all captured from the running app.
+
+---

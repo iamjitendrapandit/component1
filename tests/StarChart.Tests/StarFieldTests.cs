@@ -163,4 +163,85 @@ public class StarFieldTests
 
         Assert.True(Spread(2) > Spread(0));
     }
+
+    /// <summary>Stars with only a Bayer designation are labelled with a real catalogue name.</summary>
+    [Fact]
+    public void SelectLabels_LabelsBayerDesignatedStars()
+    {
+        var field = new StarField(Collection(
+            "1,,,Gl 1,G2V,1,-1,,0,0,1,0,0,CMa,Alp,"));
+
+        var camera = new Camera3D
+        {
+            Position = new Vector3(0, 0, 8),
+            Target = Vector3.Zero,
+            Up = Vector3.UnitY,
+            FovY = 60,
+        };
+
+        var labels = field.SelectLabels(camera, 1440, 900);
+
+        Assert.Single(labels);
+        Assert.Equal(1, field.LabelCandidateCount);
+        Assert.Equal(0, field.NamedCount);
+    }
+
+    /// <summary>Hiding unnamed stars also hides labels for Bayer-only stars.</summary>
+    [Fact]
+    public void SelectLabels_RespectsUnnamedFilter()
+    {
+        var field = new StarField(Collection(
+            "1,Sirius,,,A1V,1,-1,,0,0,2,0,0,CMa,,",
+            "2,,,Gl 1,G2V,1,-1,,0,0,-2,0,0,CMa,Alp,"));
+
+        var camera = new Camera3D
+        {
+            Position = new Vector3(0, 0, 8),
+            Target = Vector3.Zero,
+            Up = Vector3.UnitY,
+            FovY = 60,
+        };
+
+        var withUnnamed = field.SelectLabels(camera, 1440, 900);
+        var namedOnly = field.SelectLabels(camera, 1440, 900, includeUnnamed: false);
+
+        Assert.Contains(withUnnamed, l => l.Index == 1);
+        Assert.DoesNotContain(namedOnly, l => l.Index == 1);
+        Assert.Contains(namedOnly, l => l.Index == 0);
+    }
+
+    /// <summary>Picking finds the star under the cursor and ignores the rest.</summary>
+    [Fact]
+    public void Pick_FindsStarUnderCursor()
+    {
+        var field = Field();
+        var camera = new Camera3D
+        {
+            Position = new Vector3(0, 0, 12),
+            Target = Vector3.Zero,
+            Up = Vector3.UnitY,
+            FovY = 60,
+        };
+
+        // Sol sits at the origin, i.e. the centre of the screen.
+        var picked = field.Pick(camera, new Vector2(720, 450), 1440, 900, includeUnnamed: true);
+
+        Assert.Equal(0, picked);
+    }
+
+    /// <summary>Picking returns nothing when the cursor is far from every star.</summary>
+    [Fact]
+    public void Pick_ReturnsNull_ForEmptySpace()
+    {
+        var field = Field();
+        var camera = new Camera3D
+        {
+            Position = new Vector3(0, 0, 12),
+            Target = Vector3.Zero,
+            Up = Vector3.UnitY,
+            FovY = 60,
+        };
+
+        Assert.Null(field.Pick(camera, new Vector2(10, 10), 1440, 900, includeUnnamed: true, radiusPixels: 4));
+    }
 }

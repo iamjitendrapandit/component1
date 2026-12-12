@@ -140,6 +140,8 @@ public sealed class StarCollection
             ProperName = Optional(fields, columns, "proper"),
             HipparcosId = Optional(fields, columns, "hip"),
             GlieseId = Optional(fields, columns, "gl"),
+            HenryDraperId = Optional(fields, columns, "hd"),
+            VariableDesignation = Optional(fields, columns, "var"),
             Bayer = Optional(fields, columns, "bayer"),
             Flamsteed = Optional(fields, columns, "flamsteed"),
             Constellation = Optional(fields, columns, "constellation"),

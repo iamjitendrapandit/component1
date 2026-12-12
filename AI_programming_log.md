@@ -290,3 +290,114 @@ and per-star sine twinkle.
 stars, screenshot refreshed at `docs/preview-feature2.png`.
 
 ---
+
+## Entry 010 — Real designations, constellation names and curated facts
+
+**Date:** 2026-12-10
+**Branch:** feature2-star-details
+**Goal:** Labels were mostly "HIP 1234" catalogue numbers, and hovering a star could show only raw
+numbers. Show real astronomical designations and add human facts (age, discoverer, notes).
+
+**Prompt:**
+> Rebuild data/stars.csv so it carries the Henry Draper and variable-star columns from HYG as well as
+> Bayer and Flamsteed. Add a table of the 88 IAU constellation abbreviations, a JSON file of curated
+> facts for famous local stars, and a class that turns a spectral type into a sentence such as
+> "An orange giant in Scorpius, 63.7 ly from the Sun." so every star has something to display.
+
+**Response (summary):** the catalogue was re-exported with 18 columns (`hd`, `var` added), `Star`
+gained `HenryDraperId` / `VariableDesignation` with a DisplayName priority of
+Bayer → Flamsteed → variable → HIP → Gliese → HD → HYG id, plus `Constellations`, `StarFacts` and
+`StarDescription`.
+
+**Critique of the AI output:**
+- It suggested displaying the HIP number as the "name" whenever a proper name was missing. HIP 32349
+  is not a name a person recognises; Bayer/Flamsteed designations (α CMa, 61 Cyg) are the real
+  astronomical names, so those are now preferred and the HIP/HD numbers moved into the details panel.
+- Its variable-star examples used the wrong constellation for several stars, because it treated the
+  `var` column as a complete designation. In HYG `var` is only the letter part (`RR`), so the
+  constellation must be appended; otherwise every variable star is called "RR".
+- Its first `StarDescription` produced "A white main-sequence in Lyra" — grammatical nonsense. Split
+  the noun case out so main-sequence stars read "A white main-sequence star".
+- It parsed luminosity classes with `Contains("I")`, which labels every giant as a supergiant.
+  Longest-match parsing (III → IV → VI → II → trailing I → V) fixes it.
+- Its fact-file loader threw on a malformed file; a typo in a data file should not stop the app from
+  starting, so it now degrades to an empty fact set.
+
+**Verification:** 111 tests (constellation table = 88 entries, fact loading, description grammar,
+luminosity parsing), including a test that `sdM4` is still red after ignoring the `sd` prefix.
+
+---
+
+## Entry 011 — Fix black boxes, giant close-up blobs and catalogue-number labels
+
+**Date:** 2026-12-10
+**Branch:** feature2-star-details
+**Goal:** Three visual bugs: dark square edges around stars when zoomed in, a screen-filling white
+blob when flying close to the Sun, and labels showing only the 222 proper-named stars.
+
+**Prompt:**
+> The glow sprites leave black squares when I zoom in. Fix that. Also stop the view turning into a
+> white wash at close range, and label stars that only have Bayer/Flamsteed designations so the chart
+> uses real names instead of catalogue numbers. Add a `Project` and `Pick` method so the UI can find
+> the star under the mouse.
+
+**Response (summary):** the additive glow pass now disables depth writes, each quad's half-size is
+capped at `0.03 × distance`, the Sun's glow scales with camera distance, label candidates include
+Bayer/Flamsteed stars, and `Project`/`Pick` expose screen-space positions and cursor hit-testing.
+
+**Critique of the AI output:**
+- The black squares were not a texture bug. Transparent pixels still wrote depth, so every quad
+  punched an invisible rectangular hole in everything behind it. `Rlgl.DisableDepthMask()` around the
+  additive pass (and re-enabling it afterwards) is the actual fix. The AI initially suggested
+  "make the texture smaller", which would have hidden the symptom at wide zoom only.
+- Its close-up fix clamped the Sun's *world* size to a maximum. That is backwards: the Sun looked
+  right at 70 pc and still exploded at 3 pc. Scaling with `distance` keeps a constant apparent size.
+- It capped star sprites per-star by magnitude, but the blob was caused by dozens of *different*
+  nearby stars whose halos each filled the screen. The cap has to depend on each star's distance from
+  the camera, not on its brightness.
+- Its first pick implementation projected every star and returned the nearest in 3D, which selected
+  stars hidden behind the camera. The `W <= 0` clip-space test must run first.
+- It ordered labels purely by magnitude, so a bright HIP-only star pushed a slightly fainter named
+  star off the 45-label budget. Proper names now sort first, then brightness.
+
+**Verification:** 7 new renderer tests (Bayer labels, filter interaction, picking a star and empty
+space), 111/111 total, screenshots `docs/preview-feature2.png` and `docs/preview-closezoom.png`
+captured from the running app.
+
+---
+
+## Entry 012 — Hover/click details panel
+
+**Date:** 2026-12-10
+**Branch:** feature2-star-details
+**Goal:** Hovering or clicking a star should show its name, constellation, distance, brightness,
+coordinates, real catalogue designations, and curated facts such as age and discoverer.
+
+**Prompt:**
+> Add a details panel that follows the mouse when hovering a star and pins when it is clicked. Keep
+> the panel inside the window, wrap long text, show the full constellation name and catalogue ids,
+> and include the curated facts when the star has any. Distinguish a click from a camera drag.
+
+**Response (summary):** `StarInfoPanel` draws a bordered panel with a wrapped line list;
+`Program` tracks press position to tell a click from a 5-pixel drag, keeps a `selected` index, and
+draws highlight rings for hovered/pinned stars.
+
+**Critique of the AI output:**
+- Its first version treated any left-button release as a click, so every orbit ended by pinning or
+  unpinning a random star. A click now requires the cursor to have moved less than 5 px between
+  press and release.
+- It sized the panel from a hard-coded line count, so long "Discovered" text overflowed the border.
+  Height is now derived from the wrapped lines, and the panel is clamped inside the window and
+  flipped to the other side of the cursor near the right edge.
+- It printed all catalogue ids on one line ("HIP 32349 · Gl 244A · HD 48915 · Bayer Alp ·
+  Flamsteed 9"), which overflowed. Split into an id line and a designation line.
+- It drew the panel before the star field, so the stars covered the text. Panel drawing now happens
+  last, after labels.
+- It anchored the pinned panel to the mouse, which meant the panel slid away as soon as you moved the
+  cursor. A pinned panel is anchored to the star's projected position instead.
+
+**Verification:** 111/111 tests, `STAR_CHART_PIN=Vega` screenshot at `docs/preview-details.png`
+shows description, distance, catalogue ids and curated facts. README updated with controls, data
+columns and new previews.
+
+---

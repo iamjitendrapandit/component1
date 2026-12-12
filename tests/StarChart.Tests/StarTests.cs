@@ -98,4 +98,22 @@ public class StarTests
 
         Assert.Equal(32.6156, star.DistanceLightYears, 4);
     }
+
+    /// <summary>Variable-star designations produce names such as "RR Lyr".</summary>
+    [Fact]
+    public void DisplayName_GeneratesVariableStarDesignation()
+    {
+        var star = new Star { Id = 10, VariableDesignation = "RR", Constellation = "Lyr", HipparcosId = "95497" };
+
+        Assert.Equal("RR Lyr", star.DisplayName);
+    }
+
+    /// <summary>The Henry Draper number is used when no closer designation exists.</summary>
+    [Fact]
+    public void DisplayName_FallsBackToHenryDraper()
+    {
+        var star = new Star { Id = 11, HenryDraperId = "224930" };
+
+        Assert.Equal("HD 224930", star.DisplayName);
+    }
 }

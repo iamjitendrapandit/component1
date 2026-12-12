@@ -22,6 +22,7 @@ public sealed class StarField : IDisposable
     private readonly Color[] _colours;
     private readonly float[] _sizes;
     private readonly float[] _alpha;
+    private readonly double[] _magnitudes;
     private readonly float[] _twinklePhase;
     private readonly float[] _twinkleSpeed;
     private readonly float[] _twinkleAmplitude;
@@ -40,6 +41,7 @@ public sealed class StarField : IDisposable
         _colours = new Color[count];
         _sizes = new float[count];
         _alpha = new float[count];
+        _magnitudes = new double[count];
         _twinklePhase = new float[count];
         _twinkleSpeed = new float[count];
         _twinkleAmplitude = new float[count];
@@ -54,6 +56,7 @@ public sealed class StarField : IDisposable
             _colours[i] = SpectralColours.FromSpectralType(star.SpectralType, star.ColourIndex);
             _sizes[i] = SizeForMagnitude(star.ApparentMagnitude);
             _alpha[i] = 0.55f + 0.45f * brightness;
+            _magnitudes[i] = star.ApparentMagnitude;
             _hasProperName[i] = star.HasProperName;
 
             // Deterministic pseudo-random values so the twinkle is stable between frames.
@@ -63,17 +66,26 @@ public sealed class StarField : IDisposable
             _twinkleAmplitude[i] = 0.05f + 0.10f * (1f - brightness);
         }
 
+        // Label proper-named stars first, then stars that only carry a Bayer or Flamsteed
+        // designation, so the chart shows real astronomical names rather than catalogue numbers.
         _labelCandidates = Enumerable.Range(0, count)
-            .Where(i => _hasProperName[i])
-            .OrderBy(i => stars.Stars[i].ApparentMagnitude)
+            .Where(i => _hasProperName[i] || HasDesignation(stars.Stars[i]))
+            .OrderBy(i => _hasProperName[i] ? 0 : 1)
+            .ThenBy(i => stars.Stars[i].ApparentMagnitude)
             .ToArray();
     }
 
     /// <summary>Total number of stars in the field.</summary>
     public int StarCount => _positions.Length;
 
-    /// <summary>Number of stars that carry a proper name and can be labelled.</summary>
-    public int NamedCount => _labelCandidates.Length;
+    /// <summary>Number of stars that carry a proper name.</summary>
+    public int NamedCount => _hasProperName.Count(named => named);
+
+    /// <summary>Number of stars that can be labelled: proper names plus Bayer/Flamsteed designations.</summary>
+    public int LabelCandidateCount => _labelCandidates.Length;
+
+    private static bool HasDesignation(Star star) =>
+        !string.IsNullOrWhiteSpace(star.Bayer) || !string.IsNullOrWhiteSpace(star.Flamsteed);
 
     /// <summary>World position of a star, in parsecs.</summary>
     public Vector3 PositionOf(int index) => _positions[index];
@@ -134,27 +146,33 @@ public sealed class StarField : IDisposable
         right = right.LengthSquared() < 1e-6f ? Vector3.UnitX : Vector3.Normalize(right);
         var up = Vector3.Normalize(Vector3.Cross(right, forward));
 
+        // Transparent glow pixels must not write depth, otherwise each sprite leaves a dark
+        // rectangular hole that hides the stars behind it when zoomed in.
         Rlgl.SetBlendMode(BlendMode.Additive);
+        Rlgl.DisableDepthMask();
         Rlgl.SetTexture(_glow.Id);
 
-        // The Sun: a golden aura with a hot white core.
-        DrawGlow(Vector3.Zero, right, up, 2.2f, new Color(255, 200, 120, 210), 1f);
-        DrawGlow(Vector3.Zero, right, up, 0.75f, new Color(255, 245, 220, 255), 1f);
+        // The Sun: a golden aura with a hot white core. Keep it a constant apparent size, like a
+        // very bright star, instead of a fixed parsec radius that swallows the screen when close.
+        var sunSize = Math.Clamp(Vector3.Distance(camera.Position, camera.Target) * 0.032f, 0.02f, 2.4f);
+        DrawGlow(Vector3.Zero, right, up, sunSize, new Color(255, 200, 120, 210), 1f);
+        DrawGlow(Vector3.Zero, right, up, sunSize * 0.34f, new Color(255, 245, 220, 255), 1f);
 
-        DrawStars(right, up, includeUnnamed, time);
+        DrawStars(camera, right, up, includeUnnamed, time);
 
         Rlgl.SetTexture(0);
+        Rlgl.EnableDepthMask();
         Rlgl.SetBlendMode(BlendMode.Alpha);
 
         Raylib.EndMode3D();
 
         if (drawLabels)
         {
-            DrawLabels(camera);
+            DrawLabels(camera, includeUnnamed);
         }
     }
 
-    private void DrawStars(Vector3 right, Vector3 up, bool includeUnnamed, float time)
+    private void DrawStars(Camera3D camera, Vector3 right, Vector3 up, bool includeUnnamed, float time)
     {
         var texture = _glow;
 
@@ -177,7 +195,12 @@ public sealed class StarField : IDisposable
                 var alpha = (byte)Math.Clamp(_alpha[i] * (0.75f + 0.25f * twinkle) * 255f, 0, 255);
                 colour.A = alpha;
 
-                DrawGlow(_positions[i], right, up, _sizes[i] * GlowScale * twinkle, colour, 1f);
+                // Cap the on-screen size: without this, a close pass through a dense region stacks
+                // dozens of large halos into one screen-filling white blob.
+                var distance = Vector3.Distance(_positions[i], camera.Position);
+                var half = MathF.Min(_sizes[i] * GlowScale * twinkle, MathF.Max(distance * 0.03f, 0.0004f));
+
+                DrawGlow(_positions[i], right, up, half, colour, 1f);
             }
 
             Rlgl.End();
@@ -211,7 +234,7 @@ public sealed class StarField : IDisposable
     /// capped at <see cref="MaxLabels"/> and skipping boxes that would overlap.
     /// </summary>
     public IReadOnlyList<(int Index, Vector2 ScreenPosition)> SelectLabels(
-        Camera3D camera, int screenWidth, int screenHeight)
+        Camera3D camera, int screenWidth, int screenHeight, bool includeUnnamed = true)
     {
         var result = new List<(int, Vector2)>();
         var occupied = new List<(float X, float Y, float Width, float Height)>();
@@ -226,6 +249,11 @@ public sealed class StarField : IDisposable
             if (result.Count >= MaxLabels)
             {
                 break;
+            }
+
+            if (!includeUnnamed && !_hasProperName[index])
+            {
+                continue;
             }
 
             var clip = Vector4.Transform(new Vector4(_positions[index], 1f), viewProjection);
@@ -258,6 +286,97 @@ public sealed class StarField : IDisposable
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Projects a star to screen coordinates. Returns <c>null</c> when the star is behind the camera
+    /// or outside the viewport.
+    /// </summary>
+    public Vector2? Project(Camera3D camera, int index, int screenWidth, int screenHeight)
+    {
+        var viewProjection = BuildViewProjection(camera, screenWidth, screenHeight);
+        return ProjectWith(_positions[index], viewProjection, screenWidth, screenHeight);
+    }
+
+    /// <summary>
+    /// Finds the star closest to the mouse cursor, within <paramref name="radiusPixels"/>.
+    /// Returns <c>null</c> when nothing is under the cursor.
+    /// </summary>
+    public int? Pick(
+        Camera3D camera,
+        Vector2 mouse,
+        int screenWidth,
+        int screenHeight,
+        bool includeUnnamed,
+        float radiusPixels = 16f)
+    {
+        var viewProjection = BuildViewProjection(camera, screenWidth, screenHeight);
+
+        int? best = null;
+        var bestDistance = radiusPixels;
+        var bestMagnitude = double.MaxValue;
+
+        for (var i = 0; i < _positions.Length; i++)
+        {
+            if (!includeUnnamed && !_hasProperName[i])
+            {
+                continue;
+            }
+
+            var projected = ProjectWith(_positions[i], viewProjection, screenWidth, screenHeight);
+            if (projected is null)
+            {
+                continue;
+            }
+
+            var distance = Vector2.Distance(projected.Value, mouse);
+            if (distance > radiusPixels)
+            {
+                continue;
+            }
+
+            // Prefer the closest to the cursor; on a tie prefer the brighter star.
+            if (distance < bestDistance - 0.5f ||
+                (MathF.Abs(distance - bestDistance) <= 0.5f && _magnitudes[i] < bestMagnitude))
+            {
+                bestDistance = distance;
+                bestMagnitude = _magnitudes[i];
+                best = i;
+            }
+        }
+
+        return best;
+    }
+
+    private static Matrix4x4 BuildViewProjection(Camera3D camera, int screenWidth, int screenHeight)
+    {
+        var view = Matrix4x4.CreateLookAt(camera.Position, camera.Target, camera.Up);
+        var aspect = (float)screenWidth / MathF.Max(1, screenHeight);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(
+            camera.FovY * MathF.PI / 180f, aspect, 0.05f, 5000f);
+        return view * projection;
+    }
+
+    private static Vector2? ProjectWith(
+        Vector3 world, Matrix4x4 viewProjection, int screenWidth, int screenHeight)
+    {
+        var clip = Vector4.Transform(new Vector4(world, 1f), viewProjection);
+        if (clip.W <= 0.0001f)
+        {
+            return null;
+        }
+
+        var ndcX = clip.X / clip.W;
+        var ndcY = clip.Y / clip.W;
+        var x = (ndcX * 0.5f + 0.5f) * screenWidth;
+        var y = (1f - (ndcY * 0.5f + 0.5f)) * screenHeight;
+
+        if (x < 0 || x > screenWidth || y < 0 || y > screenHeight)
+        {
+            return null;
+        }
+
+        return new Vector2(x, y);
     }
 
     /// <summary>Releases the GPU texture.</summary>
@@ -314,12 +433,12 @@ public sealed class StarField : IDisposable
         a.X < b.X + b.Width && b.X < a.X + a.Width &&
         a.Y < b.Y + b.Height && b.Y < a.Y + a.Height;
 
-    private void DrawLabels(Camera3D camera)
+    private void DrawLabels(Camera3D camera, bool includeUnnamed)
     {
         var width = Raylib.GetScreenWidth();
         var height = Raylib.GetScreenHeight();
 
-        foreach (var (index, screen) in SelectLabels(camera, width, height))
+        foreach (var (index, screen) in SelectLabels(camera, width, height, includeUnnamed))
         {
             var star = _stars.Stars[index];
             var label = star.HasProperName

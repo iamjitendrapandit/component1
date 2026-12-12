@@ -810,8 +810,8 @@ the repository to be made public without leaking personal data.
   rewritten to the GitHub noreply address `173138908+iamjitendrapandit@users.noreply.github.com`,
   preserving the author name, dates and commit messages. No tokens, passwords, phone numbers or
   local absolute paths were found in the history.
-- The four facilities are now integrated through genuine GitHub pull requests to `main` (#2–#5),
-  and the audit changes are delivered through pull request #6. The merge commits are titled
+- The four facilities are now integrated through genuine GitHub pull requests to `main` (#1–#4),
+  and the audit changes are delivered through pull request #5. The merge commits are titled
   `Feature 1 Star Chart`, `Feature 2 3D Visualisation`, `Feature 3 3D movement` and
   `Feature 4 Additional`, matching the brief.
 

@@ -8,15 +8,17 @@ Advanced Software Engineering (ASE) — Leeds Beckett University
 | **Group** | Group B |
 | **Tutor** | Dr Duncan Mullier |
 | **Module / CRN** | Advanced Software Engineering — 15783 |
+| **Repository** | [github.com/iamjitendrapandit/component1](https://github.com/iamjitendrapandit/component1) |
 | **YouTube demo** | *(add link here before hand-in)* |
 
 ---
 
 ## 1. What this project is
 
-A 3D star chart and space simulation that loads 8,750 real stars within 163 light years (50 pc) of
-the Sun from the HYG catalogue, renders each one as a glowing sprite in its spectral-class colour,
-and lets you fly through the sky with the mouse and keyboard. The app opens with an animated
+A 3D star chart and space simulation built directly on **C# and Raylib-cs** — no game engine. It
+loads 8,750 real stars within 163 light years (50 pc) of the Sun from the HYG catalogue, renders
+each one as a glowing sprite in its spectral-class colour, and lets you fly through the sky with the
+mouse and keyboard. The app opens with an animated
 fly-in from deep space, streams dust past the camera while you move, and keeps a clickable list of
 the seven nearest stars with distance, bearing and path readouts. Clicking a star (or a list row)
 flies the camera to it and re-centres the list on its neighbourhood. Hovering or clicking a star
@@ -93,8 +95,6 @@ for macOS ARM64 — no separate native install is required.
 ---
 
 ## 4. Class structure
-
-*(Fill in once the classes exist. Keep it up to date — it is marked.)*
 
 ```
 StarChart.Models.Star
@@ -259,6 +259,25 @@ are equatorial Cartesian parsecs with the Sun at the origin.
   - [x] Clean photo mode with timestamped F12 captures (`PhotoMode`)
   - [x] Two-star distance and angular-separation measurement (`StarMeasurement`)
 
+### Development workflow
+
+Each facility has its own branch and was merged into `main` through a GitHub pull request, with the
+merge commit subject required by the brief:
+
+| Facility | Branch | Pull request | Merge subject |
+|---|---|---|---|
+| Feature 1 | `feature1-create-star-chart` | [#1](https://github.com/iamjitendrapandit/component1/pull/1) | `Feature 1 Star Chart` |
+| Feature 2 | `feature2-visualising-star-chart` | [#2](https://github.com/iamjitendrapandit/component1/pull/2) | `Feature 2 3D Visualisation` |
+| Feature 3 | `feature3-3d_movement` | [#3](https://github.com/iamjitendrapandit/component1/pull/3) | `Feature 3 3D movement` |
+| Feature 4 | `feature4-additional-facilities` | [#4](https://github.com/iamjitendrapandit/component1/pull/4) | `Feature 4 Additional` |
+| Final audit | `assessment-readiness` | [#5](https://github.com/iamjitendrapandit/component1/pull/5) | Component 1 brief audit |
+
+Within Feature 2, the sub-facilities live on `feature2-navigation-polish`, `feature2-star-glow` and
+`feature2-star-details`; each was merged with its own merge commit. Feature 4's eight commits are
+the sub-facilities (`feat(search)`, `feat(filters)`, `feat(tour)`, `feat(minimap)`, `feat(photo)`,
+`feat(measure)` and two polish commits), and each has a matching entry in the AI programming log.
+`feature3-3d-movement` is kept as an alias of the required `feature3-3d_movement` spelling.
+
 ---
 
 ![Feature 4 overview: chart, local star list and minimap](docs/preview-feature4.png)
@@ -305,10 +324,29 @@ These environment variables are used for reproducible screenshots and demos:
 
 ## 8. AI usage declaration
 
-This project was developed with AI assistance as a junior developer. Every prompt and response is
-recorded in:
+This project was developed with AI assistance as a junior developer. The tool was **OpenCode**
+running **DeepSeek V4.1 Flash Free**. AI was used to draft code, propose designs and answer
+astronomy questions; every response was reviewed, tested and, where necessary, corrected. The
+critique of the AI's mistakes is part of the work and is recorded entry by entry.
 
-- [`AI_programming_log.md`](AI_programming_log.md) — all programming prompts and generated code
-- [`AI_domainExpert_log.md`](AI_domainExpert_log.md) — all astronomy/domain prompts
+Every prompt and response is recorded in:
 
-Each feature's commits are timestamped against the corresponding log entries.
+- [`AI_programming_log.md`](AI_programming_log.md) — all programming prompts, responses and the
+  full final source in Appendix A
+- [`AI_domainExpert_log.md`](AI_domainExpert_log.md) — all astronomy/domain prompts and checked answers
+
+Each feature's commits are timestamped against the corresponding log entries. The use of AI, and
+the specific bugs found in its output, are declared and explained in the YouTube demo.
+
+## 9. Submission checklist
+
+- [x] Source code committed to GitHub: <https://github.com/iamjitendrapandit/component1>
+- [x] `README.md`, `AI_programming_log.md` and `AI_domainExpert_log.md` complete
+- [x] All tests passing (`dotnet test`: 234/234)
+- [ ] YouTube demo recorded and linked in the table at the top
+- [ ] Google Demo Form shown **and submitted** in the demo, with the email receipt visible
+- [ ] Repository and YouTube links handed in on MyBeckett with the source-code directory
+- [ ] Final commit made before the deadline; no commits afterwards
+
+> The brief requires the demo to **show the Google Demo Form and the submission receipt**. The
+> recording script in [`docs/demo-script.md`](docs/demo-script.md) includes both.

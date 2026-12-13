@@ -6,10 +6,10 @@ Advanced Software Engineering (ASE) — Leeds Beckett University
 |---|---|
 | **Author** | Jitendra Pandit |
 | **Group** | Group B |
-| **Tutor** | Dr Duncan Mullier |
+| **Tutor** | Ankit Thapa |
 | **Module / CRN** | Advanced Software Engineering — 15783 |
 | **Repository** | [github.com/iamjitendrapandit/component1](https://github.com/iamjitendrapandit/component1) |
-| **YouTube demo** | *(add link here before hand-in)* |
+| **YouTube demo** | [https://youtu.be/IoIo0YvckHE](https://youtu.be/IoIo0YvckHE) |
 
 ---
 
@@ -343,7 +343,7 @@ the specific bugs found in its output, are declared and explained in the YouTube
 - [x] Source code committed to GitHub: <https://github.com/iamjitendrapandit/component1>
 - [x] `README.md`, `AI_programming_log.md` and `AI_domainExpert_log.md` complete
 - [x] All tests passing (`dotnet test`: 234/234)
-- [ ] YouTube demo recorded and linked in the table at the top
+- [x] YouTube demo recorded and linked in the table at the top
 - [ ] Google Demo Form shown **and submitted** in the demo, with the email receipt visible
 - [ ] Repository and YouTube links handed in on MyBeckett with the source-code directory
 - [ ] Final commit made before the deadline; no commits afterwards

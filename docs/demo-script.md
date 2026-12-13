@@ -1,7 +1,10 @@
 # Component 1 — YouTube demo script
 
+**Recorded demo:** [https://youtu.be/IoIo0YvckHE](https://youtu.be/IoIo0YvckHE)
+**Submitted repo:** [ASE Classroom50 folder](https://github.com/2026ASE/2026aseassignment-aseportfolio-iamjitendrapandit/tree/main/01Assignment1_AIprogramming_3DstarChart/Component1-jitendra_pandit_77589473_Group-B%20Bsc_hons_Computing)
+
 **Target length:** 7–8 minutes · **Resolution:** record at 1440×900 or scale to 1080p
-**Group B · CRN 15783**
+**Group B · CRN 15783 · Tutor: Ankit Thapa**
 
 ---
 
